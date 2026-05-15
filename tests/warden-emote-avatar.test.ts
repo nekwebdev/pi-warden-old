@@ -100,6 +100,17 @@ test("avatar renderer selects vendored image metadata when image is supported", 
   assert.deepEqual(rendered.lines, [renderKittyImageLine(rendered.imagePath)]);
 });
 
+test("Kitty image renderer embeds PNG payload like pi-emote instead of sending a file path", () => {
+  const imagePath = "emotes/pi-emote/default/think/think_hard.png";
+  const expectedPayload = readFileSync(imagePath).toString("base64");
+  const rendered = renderKittyImageLine(imagePath, { widthCells: 8, imageId: 123 });
+
+  assert.match(rendered, /^\x1b_Ga=T,f=100,q=2,C=1,c=8,i=123(?:,m=1)?;/);
+  assert.equal(rendered.includes("t=f"), false);
+  assert.equal(rendered.includes(Buffer.from(imagePath, "utf8").toString("base64")), false);
+  assert.equal(rendered.includes(expectedPayload.slice(0, 512)), true);
+});
+
 test("emote avatar renders greeting failure compact and talk through the same activity path", () => {
   assert.deepEqual(getEmoteAvatarForActivity("hello there"), ["(^ ◡ ^)/"]);
   assert.deepEqual(getEmoteAvatarForActivity("error: command failed"), ["( ° Д°)#"]);

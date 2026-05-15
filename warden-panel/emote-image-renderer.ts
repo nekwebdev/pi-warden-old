@@ -1,17 +1,24 @@
+import { allocateImageId, encodeKitty } from "@earendil-works/pi-tui";
+import { readFileSync } from "node:fs";
+
 export interface KittyImageRenderOptions {
   widthCells?: number;
   heightCells?: number;
+  imageId?: number;
 }
 
-function encodePath(imagePath: string): string {
-  return Buffer.from(imagePath, "utf8").toString("base64");
+const DEFAULT_KITTY_IMAGE_ID = allocateImageId();
+
+function normalizeCellCount(value: number | undefined): number | undefined {
+  return value === undefined ? undefined : Math.max(1, Math.trunc(value));
 }
 
 export function renderKittyImageLine(imagePath: string, options: KittyImageRenderOptions = {}): string {
-  const dimensions = [
-    options.widthCells === undefined ? undefined : `c=${Math.max(1, Math.trunc(options.widthCells))}`,
-    options.heightCells === undefined ? undefined : `r=${Math.max(1, Math.trunc(options.heightCells))}`,
-  ].filter((value): value is string => value !== undefined);
-  const control = ["f=100", "t=f", "a=T", ...dimensions].join(",");
-  return `\x1b_G${control};${encodePath(imagePath)}\x1b\\`;
+  const base64Data = readFileSync(imagePath).toString("base64");
+  return encodeKitty(base64Data, {
+    columns: normalizeCellCount(options.widthCells),
+    rows: normalizeCellCount(options.heightCells),
+    imageId: options.imageId ?? DEFAULT_KITTY_IMAGE_ID,
+    moveCursor: false,
+  });
 }

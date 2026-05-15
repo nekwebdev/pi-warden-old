@@ -19,7 +19,12 @@ function truncateToWidth(text: string, width: number): string {
   return text.slice(0, width - 1) + "…";
 }
 
+function isImageProtocolLine(text: string): boolean {
+  return text.includes("\x1b_G") || text.includes("\x1b]1337;File=");
+}
+
 function padOrTruncate(text: string, width: number): string {
+  if (isImageProtocolLine(text)) return text + " ".repeat(width);
   const truncated = truncateToWidth(text, width);
   const pad = Math.max(0, width - visibleWidth(truncated));
   return truncated + " ".repeat(pad);

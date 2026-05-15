@@ -32,7 +32,7 @@ The default row model is semantic rather than pure powerline wrapping:
 
 - Row 1: identity/capability such as model, provider when available, thinking level, and auto-compact status.
 - Row 2: session/resource status such as context usage, tokens, cost, subscription state, and context-like custom items.
-- Row 3: project/mode status such as git branch/status, stash, bash mode, shell mode, and project/mode custom items.
+- Row 3: project/mode status such as project path, git branch/status, shell mode, stash, and project/mode custom items.
 - Row 4: working vibes/current activity such as loading, current tool, or themed vibe text.
 
 Existing powerline preset membership and segment availability remain the source of truth. The semantic row renderer decides how selected segments are grouped. A future `preset-wrap` display mode may preserve original segment order more literally if needed.
@@ -70,7 +70,7 @@ The renderer should be testable without Pi TUI integration. It should accept seg
 
 The next code slice is a pure adapter that converts existing pi-powerline-footer rendered segment outputs into the warden status-card input shape. This keeps the first integration seam narrow: existing upstream segment rendering can stay intact while the warden panel consumes a semantic adapter output.
 
-The adapter should strip ANSI styling from rendered powerline text, ignore invisible or empty segments, preserve all known upstream segment IDs by grouping them into semantic rows, and keep unknown/custom segment values as custom items rather than dropping them.
+The adapter preserves ANSI styling in rendered powerline text for final display, while stripping ANSI only for internal emptiness/comparison checks. It ignores invisible or empty segments, preserves all known upstream segment IDs by grouping them into semantic rows, and keeps unknown/custom segment values as custom items rather than dropping them.
 
 ### Warden panel layout renderer
 
@@ -173,3 +173,24 @@ The eighth ADR 0002 slice adds the preferred emote renderer command surface. `/w
 `emote: "default"` prefers vendored PNG avatars when Kitty image protocol support is detected, while preserving safe ASCII fallback when image support is absent. `emote: "ascii"` forces ASCII even in image-capable terminals. Terminal support is detected from Kitty/WezTerm/Ghostty terminal identity, and `PI_WARDEN_EMOTE_IMAGES=1|0` can force or disable image output for targeted testing.
 
 The image path selected by `renderEmoteAvatarForActivity` now resolves to an absolute package path before emitting Kitty protocol output, so the runtime does not depend on Pi's current working directory. The setting is parsed from the preferred `warden` config key and preserved by the same compatibility-first write-key behavior used for display mode and presets.
+
+### Warden fixed four-line status ownership
+
+This slice makes warden mode fully own the fixed status surface instead of rendering Pi's default working/status line above the warden panel. In warden mode, the fixed editor path captures the existing status-container activity text, suppresses the duplicate default status rows, and passes the captured activity into the warden renderer. Legacy powerline mode still renders the existing status container normally.
+
+The warden status card now always returns four rows:
+
+- Row 1: identity and resource information joined with ` ◈ `.
+- Row 2: extension/MCP status, or `⟡ No MCP servers or extension statuses configured ⟡` when no extension status is present.
+- Row 3: project information in the default order `path ◈ git ◈ shellMode ◈ stash`.
+- Row 4: activity/current work text, kept as a blank row when no activity is present.
+
+The old `bashMode` warden text slot was removed because the live shell-state indicator is already represented by `shellMode`. The underlying bash-mode feature remains intact; only the unused warden semantic status field was removed.
+
+### Warden spinner, colors, and separator normalization
+
+The activity seam now composes Pi's spinner/status token with the warden working-vibe text so the spinner appears inside row 4 rather than in a separate default Pi working line. Spinner extraction is ANSI-aware: colored spinner tokens are preserved, an explicit reset prevents color bleed into the vibe text, and status-only activity remains a fallback when no vibe text is available.
+
+Rendered segment colors are preserved end-to-end through `powerline-adapter.ts`; ANSI stripping is limited to visibility/comparison logic. Grouped values and project/status joins now consistently use the big diamond separator ` ◈ ` instead of mixed `·` or `⌁` separators.
+
+The test suite covers the fixed four-row card shape, spinner transfer, colored-spinner no-bleed behavior, ANSI-preserving segment adaptation, extension-status joins, separator normalization, image/avatar fallback behavior, and updated fixed-editor source seams. The current validation gate is `npm test`, with 184 tests passing.

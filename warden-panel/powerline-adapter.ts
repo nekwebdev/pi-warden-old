@@ -19,9 +19,9 @@ const DIRECT_SEGMENT_FIELDS: Partial<Record<StatusLineSegmentId, keyof WardenSta
   thinking: "thinking",
   context_pct: "context",
   context_total: "context",
-  cost: "cost",
   git: "git",
   shell_mode: "shellMode",
+  path: "path",
 };
 
 const TOKEN_SEGMENTS = new Set<StatusLineSegmentId>([
@@ -35,21 +35,25 @@ const TOKEN_SEGMENTS = new Set<StatusLineSegmentId>([
 const CUSTOM_ITEM_ROWS: Partial<Record<StatusLineSegmentId, WardenStatusRow>> = {
   hostname: "identity",
   session: "identity",
-  path: "project",
   subagents: "project",
   time: "resource",
   time_spent: "resource",
-  extension_statuses: "resource",
 };
 
-function cleanRenderedText(content: string): string | null {
-  const cleaned = content.replace(ANSI_PATTERN, "").trim();
-  return cleaned ? cleaned : null;
+function stripAnsi(content: string): string {
+  return content.replace(ANSI_PATTERN, "");
 }
+
+function presentRenderedText(content: string): string | null {
+  const cleaned = stripAnsi(content).trim();
+  return cleaned ? content.trim() : null;
+}
+
+const WARDEN_SEPARATOR = " ◈ ";
 
 function appendSegment(segments: WardenStatusSegments, field: keyof WardenStatusSegments, text: string): void {
   const existing = segments[field];
-  segments[field] = existing ? `${existing} · ${text}` : text;
+  segments[field] = existing ? `${existing}${WARDEN_SEPARATOR}${text}` : text;
 }
 
 function customRowFor(id: StatusLineSegmentId): WardenStatusRow {
@@ -60,15 +64,28 @@ function customRowFor(id: StatusLineSegmentId): WardenStatusRow {
 export function adaptPowerlineSegmentsToWardenStatus(input: PowerlineAdapterInput): WardenStatusCardInput {
   const segments: WardenStatusSegments = {};
   const customItems: WardenCustomItem[] = [];
+  let extensionStatus: string | undefined;
 
   for (const segment of input.renderedSegments) {
     if (!segment.visible) continue;
 
-    const text = cleanRenderedText(segment.content);
+    const text = presentRenderedText(segment.content);
     if (!text) continue;
 
     if (TOKEN_SEGMENTS.has(segment.id)) {
       appendSegment(segments, "tokens", text);
+      continue;
+    }
+
+    if (segment.id === "cost") {
+      if (stripAnsi(text) !== "(sub)") {
+        appendSegment(segments, "cost", text);
+      }
+      continue;
+    }
+
+    if (segment.id === "extension_statuses") {
+      extensionStatus = extensionStatus ? `${extensionStatus}${WARDEN_SEPARATOR}${text}` : text;
       continue;
     }
 
@@ -81,9 +98,12 @@ export function adaptPowerlineSegmentsToWardenStatus(input: PowerlineAdapterInpu
     customItems.push({ row: customRowFor(segment.id), text });
   }
 
+  const activity = presentRenderedText(input.activity ?? "");
+
   return {
     segments,
     customItems,
-    ...(cleanRenderedText(input.activity ?? "") ? { activity: cleanRenderedText(input.activity ?? "") ?? undefined } : {}),
+    ...(extensionStatus ? { extensionStatus } : {}),
+    ...(activity ? { activity } : {}),
   };
 }

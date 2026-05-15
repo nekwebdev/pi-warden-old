@@ -43,6 +43,7 @@ export interface EmoteAvatarRenderCapabilities {
 export interface EmoteAvatarRenderOptions extends AsciiEmoteFrameSelection {
   capabilities?: EmoteAvatarRenderCapabilities;
   preferredRenderer?: EmoteAvatarRendererKind;
+  widthCells?: number;
 }
 
 export interface AsciiEmoteAvatarRenderOutput {
@@ -215,7 +216,7 @@ export function renderEmoteAvatarForActivity(
       kind: "image",
       state,
       imagePath,
-      lines: [renderKittyImageLine(imagePath)],
+      lines: [renderKittyImageLine(imagePath, { widthCells: options.widthCells })],
       fallbackLines,
     };
   }

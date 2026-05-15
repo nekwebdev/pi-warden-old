@@ -12,8 +12,8 @@ export interface WardenStatusSegments {
   cost?: string;
   git?: string;
   stash?: string;
-  bashMode?: string;
   shellMode?: string;
+  path?: string;
 }
 
 export interface WardenCustomItem {
@@ -24,10 +24,15 @@ export interface WardenCustomItem {
 export interface WardenStatusCardInput {
   segments: WardenStatusSegments;
   customItems?: WardenCustomItem[];
+  extensionStatus?: string;
   activity?: string;
 }
 
-const ROW_ORDER: WardenStatusRow[] = ["identity", "resource", "project"];
+const LINE_ONE_ROWS: WardenStatusRow[] = ["identity", "resource"];
+const LINE_THREE_ROWS: WardenStatusRow[] = ["project"];
+const INFO_SEPARATOR = " ◈ ";
+const PROJECT_SEPARATOR = INFO_SEPARATOR;
+const EMPTY_EXTENSION_STATUS = "⟡ No MCP servers or extension statuses configured ⟡";
 
 function present(value: string | undefined): string | null {
   if (typeof value !== "string") return null;
@@ -49,13 +54,15 @@ function rowValues(input: WardenStatusCardInput, row: WardenStatusRow): string[]
 }
 
 export function renderWardenStatusCard(input: WardenStatusCardInput): string[] {
-  const rows = ROW_ORDER
-    .map((row) => rowValues(input, row))
-    .filter((values) => values.length > 0)
-    .map((values) => values.join(" · "));
-
+  const infoValues = LINE_ONE_ROWS.flatMap((row) => rowValues(input, row));
+  const projectValues = LINE_THREE_ROWS.flatMap((row) => rowValues(input, row));
+  const extensionStatus = present(input.extensionStatus) ?? EMPTY_EXTENSION_STATUS;
   const activity = present(input.activity);
-  if (activity) rows.push(activity);
 
-  return rows;
+  return [
+    infoValues.join(INFO_SEPARATOR),
+    extensionStatus,
+    projectValues.join(PROJECT_SEPARATOR),
+    activity ?? "",
+  ];
 }

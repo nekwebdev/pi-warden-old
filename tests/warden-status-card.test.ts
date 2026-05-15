@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { renderWardenStatusCard } from "../warden-panel/status-card.ts";
 
-test("warden status card groups segment values into semantic rows with activity last", () => {
+test("warden status card groups default values into four fixed semantic rows", () => {
   const rows = renderWardenStatusCard({
     segments: {
       model: "gpt-5.5",
@@ -15,32 +15,34 @@ test("warden status card groups segment values into semantic rows with activity 
       cost: "$0.018",
       git: "main *2 ?1",
       stash: "stash",
-      bashMode: "bash",
+      shellMode: "zsh·idle·pi-warden",
+      path: "pi-warden",
     },
+    extensionStatus: "🪃 auto",
     activity: "Engaging warp drive...",
   });
 
   assert.deepEqual(rows, [
-    "gpt-5.5 · openai-codex · think:high · auto-compact:on",
-    "ctx 42% · ↑1.2k ↓800 · $0.018",
-    "main *2 ?1 · stash · bash",
+    "gpt-5.5 ◈ openai-codex ◈ think:high ◈ auto-compact:on ◈ ctx 42% ◈ ↑1.2k ↓800 ◈ $0.018",
+    "🪃 auto",
+    "pi-warden ◈ main *2 ?1 ◈ zsh·idle·pi-warden ◈ stash",
     "Engaging warp drive...",
   ]);
 });
 
-test("warden status card omits empty semantic rows and still keeps activity last", () => {
+test("warden status card renders extension placeholder and keeps blank activity row", () => {
   const rows = renderWardenStatusCard({
     segments: {
       model: "gpt-5.5",
       git: "main",
     },
-    activity: "Reading files",
   });
 
   assert.deepEqual(rows, [
     "gpt-5.5",
+    "⟡ No MCP servers or extension statuses configured ⟡",
     "main",
-    "Reading files",
+    "",
   ]);
 });
 
@@ -58,8 +60,9 @@ test("warden status card renders custom items in their requested semantic row", 
   });
 
   assert.deepEqual(rows, [
-    "gpt-5.5 · Claude-style",
-    "ctx 42% · sub",
+    "gpt-5.5 ◈ Claude-style ◈ ctx 42% ◈ sub",
+    "⟡ No MCP servers or extension statuses configured ⟡",
     "review",
+    "",
   ]);
 });

@@ -15,6 +15,7 @@ export interface WardenDisplayInput {
   legacySecondaryLines: string[];
   renderedSegments: RenderedPowerlineSegment[];
   activity?: string;
+  statusActivity?: string;
   emoteMode?: WardenEmoteMode;
   imageCapable?: boolean;
   avatarRenderOptions?: EmoteAvatarRenderOptions;
@@ -26,19 +27,51 @@ export interface WardenDisplayLines {
 }
 
 const DEFAULT_AVATAR_WIDTH = 8;
+const ANSI_PATTERN = /\x1b\[[0-9;]*m/g;
+
+function present(value: string | undefined): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.replace(ANSI_PATTERN, "").trim();
+  return trimmed ? value.trim() : undefined;
+}
+
+function spinnerTokenFromStatus(status: string): string | undefined {
+  const spinnerMatch = status.match(/^(\S+)/);
+  const spinner = spinnerMatch?.[1];
+  if (!spinner) return undefined;
+  if (ANSI_PATTERN.test(spinner) && !spinner.endsWith("\x1b[0m")) {
+    ANSI_PATTERN.lastIndex = 0;
+    return `${spinner}\x1b[0m`;
+  }
+  ANSI_PATTERN.lastIndex = 0;
+  return spinner;
+}
+
+export function composeWardenActivity(statusActivity?: string, vibeActivity?: string): string | undefined {
+  const status = present(statusActivity);
+  const vibe = present(vibeActivity);
+  if (!status) return vibe;
+  if (!vibe) return status;
+
+  const spinner = spinnerTokenFromStatus(status);
+  return spinner ? `${spinner} ${vibe}` : vibe;
+}
 
 function avatarRenderOptionsForEmoteMode(input: WardenDisplayInput): EmoteAvatarRenderOptions | undefined {
   if (input.avatarRenderOptions) return input.avatarRenderOptions;
+  const widthCells = input.avatarWidth ?? DEFAULT_AVATAR_WIDTH;
   if (input.emoteMode === "ascii") {
     return {
       capabilities: { ascii: true, image: false },
       preferredRenderer: "ascii",
+      widthCells,
     };
   }
 
   return {
     capabilities: { ascii: true, image: input.imageCapable === true },
     preferredRenderer: "image",
+    widthCells,
   };
 }
 
@@ -52,7 +85,7 @@ export function renderWardenDisplayLines(input: WardenDisplayInput): WardenDispl
 
   const statusInput = adaptPowerlineSegmentsToWardenStatus({
     renderedSegments: input.renderedSegments,
-    activity: input.activity,
+    activity: composeWardenActivity(input.statusActivity, input.activity),
   });
   const statusRows = renderWardenStatusCard(statusInput);
   const avatarLines = input.avatarLines ?? renderEmoteAvatarForActivity(input.activity, avatarRenderOptionsForEmoteMode(input)).lines;

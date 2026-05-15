@@ -5,7 +5,7 @@ import {
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { isKeyRelease, matchesKey, type AutocompleteProvider, type SelectItem, SelectList, truncateToWidth, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
+import { getCapabilities, isKeyRelease, matchesKey, type AutocompleteProvider, type SelectItem, SelectList, truncateToWidth, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
@@ -683,12 +683,7 @@ function terminalSupportsKittyImages(): boolean {
   if (forced === "1" || forced?.toLowerCase() === "true") return true;
   if (forced === "0" || forced?.toLowerCase() === "false") return false;
 
-  const term = (process.env.TERM ?? "").toLowerCase();
-  const termProgram = (process.env.TERM_PROGRAM ?? "").toLowerCase();
-  return term.includes("kitty")
-    || termProgram.includes("kitty")
-    || termProgram.includes("wezterm")
-    || termProgram.includes("ghostty");
+  return getCapabilities().images === "kitty";
 }
 
 function hasNonWhitespaceText(text: string): boolean {
@@ -1284,7 +1279,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     // Initialize vibe manager (needs modelRegistry from ctx)
     initVibeManager(ctx);
     if (ctx.hasUI) {
-      trackedWorkingMessage = createTrackedWorkingMessageSetter(ctx.ui.setWorkingMessage);
+      trackedWorkingMessage = createTrackedWorkingMessageSetter(ctx.ui.setWorkingMessage, { forward: () => config.displayMode !== "warden" });
     }
     
     if (enabled && ctx.hasUI) {
@@ -2290,7 +2285,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return notifications;
   }
 
-  function renderPowerlineDisplayLines(width: number, theme: Theme): { topLines: string[]; secondaryLines: string[] } {
+  function lastVisibleLine(lines: string[]): string | undefined {
+    return lines.findLast((line) => visibleWidth(line) > 0);
+  }
+
+  function renderPowerlineDisplayLines(width: number, theme: Theme, statusActivity?: string): { topLines: string[]; secondaryLines: string[] } {
     const layout = getResponsiveLayout(width, theme);
     return renderWardenDisplayLines({
       mode: config.displayMode,
@@ -2301,13 +2300,14 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       legacySecondaryLines: layout.secondaryContent ? [layout.secondaryContent] : [],
       renderedSegments: layout.renderedSegments,
       activity: trackedWorkingMessage.get(),
+      statusActivity,
     });
   }
 
-  function renderPowerlineTopLines(width: number, theme: Theme): string[] {
+  function renderPowerlineTopLines(width: number, theme: Theme, statusActivity?: string): string[] {
     if (!currentCtx) return [];
 
-    return renderPowerlineDisplayLines(width, theme).topLines;
+    return renderPowerlineDisplayLines(width, theme, statusActivity).topLines;
   }
 
   function renderPowerlineSecondaryLines(width: number, theme: Theme): string[] {
@@ -2432,11 +2432,14 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           : [];
         const aboveWidgetLines = fixedWidgetContainerAbove ? compositor.renderHidden(fixedWidgetContainerAbove, width) : [];
         const belowWidgetLines = fixedWidgetContainerBelow ? compositor.renderHidden(fixedWidgetContainerBelow, width) : [];
+        const statusActivity = config.displayMode === "warden" ? lastVisibleLine(statusContainerLines) : undefined;
         return renderFixedEditorCluster({
           width,
           terminalRows,
-          statusLines: [...aboveWidgetLines, ...renderPowerlineStatusLines(width), ...statusContainerLines],
-          topLines: renderPowerlineTopLines(width, theme),
+          statusLines: config.displayMode === "warden"
+            ? [...aboveWidgetLines, ...renderPowerlineStatusLines(width)]
+            : [...aboveWidgetLines, ...renderPowerlineStatusLines(width), ...statusContainerLines],
+          topLines: renderPowerlineTopLines(width, theme, statusActivity),
           editorLines: fixedEditorContainer ? compositor.renderHidden(fixedEditorContainer, width) : [],
           secondaryLines: [...renderPowerlineSecondaryLines(width, theme), ...belowWidgetLines],
           transcriptLines: renderBashTranscriptLines(width, theme),
