@@ -12,6 +12,8 @@ This package is derived from [pi-powerline-footer](https://github.com/nicobailon
 
 ## Features
 
+**Warden panel** — Default pi-warden display mode. It replaces the colored powerline text surface with a pi-emote-inspired avatar on the left and a semantic 3–4 line status card on the right. The final row uses the current working-vibes/activity message.
+
 **Editor stash** — Press `Alt+S` to save your editor content and clear the editor, type a quick prompt, and your stashed text auto-restores when the agent finishes. Toggles between stash, pop, and update-existing-stash. A `stash` indicator appears in the powerline bar while text is stashed.
 
 **Working Vibes** — AI-generated themed loading messages. Set `/vibe star trek` and your "Working..." becomes "Running diagnostics..." or "Engaging warp drive...". Supports any theme: pirate, zen, noir, cowboy, etc.
@@ -46,7 +48,16 @@ Restart pi to activate.
 
 ## Usage
 
-Activates automatically. Toggle with `/powerline`, switch presets with `/powerline <name>`, fixed-editor mode with `/powerline fixed-editor on|off|toggle`, and wheel mode with `/powerline mouse-scroll on|off|toggle`.
+Activates automatically. The default display is the warden panel.
+
+Display mode commands:
+
+- `/warden warden` — use the avatar-led warden panel
+- `/warden powerline` — use the original powerline-style visual fallback
+- `/powerline display warden` — compatibility alias
+- `/powerline display powerline` — compatibility alias
+
+Other compatibility commands remain available: toggle with `/powerline`, switch presets with `/powerline <name>`, fixed-editor mode with `/powerline fixed-editor on|off|toggle`, and wheel mode with `/powerline mouse-scroll on|off|toggle`.
 
 Fixed editor is on by default.
 
@@ -60,12 +71,13 @@ You can also set it in `~/.pi/agent/settings.json` or project-local `.pi/setting
 {
   "powerline": {
     "preset": "default",
+    "displayMode": "warden",
     "fixedEditor": false
   }
 }
 ```
 
-Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you want native terminal selection instead of fixed-editor mouse handling.
+Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you want native terminal selection instead of fixed-editor mouse handling. Set `"displayMode": "powerline"` if you want the original powerline visual fallback.
 
 | Preset | Description |
 |--------|-------------|
@@ -80,6 +92,12 @@ Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you 
 
 Preset selection is saved to `~/.pi/agent/settings.json` under `powerline` and restored on startup.
 Run `/powerline default` to switch back to the default preset.
+
+### pi-emote avatar attribution
+
+pi-warden vendors selected avatar assets from [pi-emote](https://github.com/cgxeiji/pi-emote): the default PNG emote set and ASCII fallback frames. The vendored files live under `emotes/pi-emote/` and keep pi-emote's MIT license at `emotes/pi-emote/LICENSE`.
+
+Current warden rendering uses the ASCII fallback frames. Image protocol rendering and animated frame transitions are planned overlay work, but the avatar assets and attribution are already included.
 
 ### Custom items from extension statuses
 
