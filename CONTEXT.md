@@ -87,3 +87,9 @@ The first upstream integration seam routes existing responsive powerline output 
 The next slice adds the smallest settings surface for choosing the display renderer. `powerline.displayMode` accepts `"powerline"` or `"warden"`, normalizes whitespace/case, and falls back to `"powerline"` for invalid or missing values.
 
 This slice intentionally does not add command UX yet. It only lets existing settings parsing feed the display-mode seam through `config.displayMode`, preserving legacy powerline as the conservative default while making warden mode manually selectable for targeted testing.
+
+### Warden display command UX
+
+The next slice wires the existing `/powerline` command surface to the display-mode seam. `/powerline display warden`, `/powerline display powerline`, and the alias form `/powerline display-mode ...` update `config.displayMode`, reset the layout cache, rerender the custom editor surface, and persist `powerline.displayMode` while preserving existing object settings or converting legacy string preset settings into object settings.
+
+This keeps the compatibility-first command namespace rather than introducing a separate `/warden` command yet. A future alias can be added after the panel behavior is stable.

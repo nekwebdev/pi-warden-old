@@ -25,7 +25,7 @@ import { ManagedShellSession } from "./bash-mode/shell-session.ts";
 import { matchHistoryEntries, readGlobalShellHistory, readProjectHistory, appendProjectHistory } from "./bash-mode/history.ts";
 import type { BashModeSettings } from "./bash-mode/types.ts";
 import { getPreset, PRESETS } from "./presets.ts";
-import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentsWithCustomItems, nextPowerlineSettingWithOptions, nextPowerlineSettingWithPreset, parsePowerlineConfig } from "./powerline-config.ts";
+import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentsWithCustomItems, nextPowerlineSettingWithDisplayMode, nextPowerlineSettingWithOptions, nextPowerlineSettingWithPreset, parsePowerlineConfig } from "./powerline-config.ts";
 import { getSeparator } from "./separators.ts";
 import { renderSegment } from "./segments.ts";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch } from "./git-status.ts";
@@ -634,6 +634,16 @@ function writePowerlineOptionSetting(
 ): boolean {
   return writePowerlineSetting(cwd, (existingPowerlineSetting) => (
     nextPowerlineSettingWithOptions(existingPowerlineSetting, updates, currentPreset)
+  ));
+}
+
+function writePowerlineDisplayModeSetting(
+  cwd: string,
+  displayMode: PowerlineConfig["displayMode"],
+  currentPreset: StatusLinePreset,
+): boolean {
+  return writePowerlineSetting(cwd, (existingPowerlineSetting) => (
+    nextPowerlineSettingWithDisplayMode(existingPowerlineSetting, displayMode, currentPreset)
   ));
 }
 
@@ -1718,7 +1728,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
   // Command to toggle/configure
   pi.registerCommand("powerline", {
-    description: "Configure powerline status (toggle, preset)",
+    description: "Configure powerline status (toggle, preset, display mode)",
     handler: async (args, ctx) => {
       // Update context reference (command ctx may have more methods)
       currentCtx = ctx;
@@ -1795,6 +1805,22 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           ctx.ui.notify(`Powerline fixed editor ${config.fixedEditor ? "enabled" : "disabled"}`, "info");
         } else {
           ctx.ui.notify(`Powerline fixed editor ${config.fixedEditor ? "enabled" : "disabled"} (not persisted; check settings.json)`, "warning");
+        }
+        return;
+      }
+
+      const displayModeMatch = /^(?:display|display-mode)\s+(powerline|warden)$/.exec(normalizedArgs);
+      if (displayModeMatch) {
+        config.displayMode = displayModeMatch[1] as PowerlineConfig["displayMode"];
+        resetLayoutCache();
+        if (enabled) {
+          setupCustomEditor(ctx);
+        }
+
+        if (writePowerlineDisplayModeSetting(ctx.cwd, config.displayMode, config.preset)) {
+          ctx.ui.notify(`Powerline display mode set to: ${config.displayMode}`, "info");
+        } else {
+          ctx.ui.notify(`Powerline display mode set to: ${config.displayMode} (not persisted; check settings.json)`, "warning");
         }
         return;
       }

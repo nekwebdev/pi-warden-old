@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeWardenDisplayMode } from "../warden-panel/config.ts";
+import { nextWardenDisplayModeSetting, normalizeWardenDisplayMode } from "../warden-panel/config.ts";
 
 test("normalizeWardenDisplayMode defaults to powerline", () => {
   assert.equal(normalizeWardenDisplayMode(undefined), "powerline");
@@ -18,4 +18,34 @@ test("normalizeWardenDisplayMode trims and lowercases strings", () => {
 test("normalizeWardenDisplayMode rejects invalid values", () => {
   assert.equal(normalizeWardenDisplayMode("bad"), "powerline");
   assert.equal(normalizeWardenDisplayMode(42), "powerline");
+});
+
+test("nextWardenDisplayModeSetting preserves object settings", () => {
+  const updated = nextWardenDisplayModeSetting(
+    { preset: "compact", customItems: [{ id: "ci" }], mouseScroll: false },
+    "warden",
+    "default",
+  );
+  if (typeof updated !== "object" || updated === null || Array.isArray(updated)) {
+    assert.fail("expected an object powerline setting");
+  }
+
+  assert.equal(updated.preset, "compact");
+  assert.equal(updated.displayMode, "warden");
+  assert.equal(updated.mouseScroll, false);
+  assert.deepEqual(updated.customItems, [{ id: "ci" }]);
+});
+
+test("nextWardenDisplayModeSetting converts string presets to object settings", () => {
+  assert.deepEqual(nextWardenDisplayModeSetting("compact", "warden", "compact"), {
+    preset: "compact",
+    displayMode: "warden",
+  });
+});
+
+test("nextWardenDisplayModeSetting uses current preset when existing setting is absent", () => {
+  assert.deepEqual(nextWardenDisplayModeSetting(undefined, "warden", "default"), {
+    preset: "default",
+    displayMode: "warden",
+  });
 });

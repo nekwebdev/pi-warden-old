@@ -1,7 +1,7 @@
 import { visibleWidth } from "@earendil-works/pi-tui";
 import type { ColorValue, CustomItemPosition, CustomStatusItem, PresetDef, StatusLinePreset, StatusLineSegmentId } from "./types.ts";
 import type { WardenDisplayMode } from "./warden-panel/display.ts";
-import { normalizeWardenDisplayMode } from "./warden-panel/config.ts";
+import { nextWardenDisplayModeSetting, normalizeWardenDisplayMode } from "./warden-panel/config.ts";
 
 export interface PowerlineConfig {
   preset: StatusLinePreset;
@@ -138,6 +138,14 @@ export function nextPowerlineSettingWithOptions(
     return { preset: currentPreset, ...updates };
   }
   return { ...existingPowerlineSetting, ...updates };
+}
+
+export function nextPowerlineSettingWithDisplayMode(
+  existingPowerlineSetting: unknown,
+  displayMode: WardenDisplayMode,
+  currentPreset: StatusLinePreset,
+): unknown {
+  return nextWardenDisplayModeSetting(existingPowerlineSetting, displayMode, currentPreset);
 }
 
 export function collectHiddenExtensionStatusKeys(customItems: readonly CustomStatusItem[]): Set<string> {
