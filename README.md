@@ -1,10 +1,12 @@
 <p>
-  <img src="banner.png" alt="pi-powerline-footer" width="1100">
+  <img src="banner.png" alt="pi-warden" width="1100">
 </p>
 
-# pi-powerline-footer
+# pi-warden
 
-Customizes the default [pi](https://github.com/badlogic/pi-mono) editor with a powerline-style status bar, welcome overlay, and AI-generated "vibes" for loading messages. Inspired by [Powerlevel10k](https://github.com/romkatv/powerlevel10k) and [oh-my-pi](https://github.com/can1357/oh-my-pi).
+pi-warden customizes the default [pi](https://github.com/badlogic/pi-mono) editor with an avatar-led warden panel, status layout, welcome overlay, and AI-generated "vibes" for loading messages.
+
+This package is derived from [pi-powerline-footer](https://github.com/nicobailon/pi-powerline-footer) using a thin-overlay strategy so upstream fixes and features can continue to be rebased into pi-warden. The current imported base preserves pi-powerline-footer behavior while the warden panel is developed on top.
 
 <img width="1261" height="817" alt="Image" src="https://github.com/user-attachments/assets/4cc43320-3fb8-4503-b857-69dffa7028f2" />
 
@@ -37,7 +39,7 @@ Customizes the default [pi](https://github.com/badlogic/pi-mono) editor with a p
 ## Installation
 
 ```bash
-pi install npm:pi-powerline-footer
+pi install git:github.com/nekwebdev/pi-warden
 ```
 
 Restart pi to activate.

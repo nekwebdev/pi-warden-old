@@ -1,7 +1,7 @@
 {
-  "name": "pi-powerline-footer",
-  "version": "0.5.4",
-  "description": "Powerline-style status bar extension for pi coding agent",
+  "name": "pi-warden",
+  "version": "0.1.0",
+  "description": "Avatar-led warden panel and status extension for pi coding agent",
   "type": "module",
   "files": [
     "*.ts",
@@ -9,21 +9,32 @@
     "*.json",
     "!progress.md",
     "bash-mode/**/*.ts",
-    "fixed-editor/**/*.ts"
+    "fixed-editor/**/*.ts",
+    "warden-panel/**/*.ts",
+    "emote/**/*.ts",
+    "emotes/**/*",
+    "docs/**/*.md"
   ],
   "keywords": [
     "pi-package",
     "pi",
     "coding-agent",
+    "pi-warden",
+    "warden",
+    "avatar",
+    "status-panel",
     "powerline",
-    "status-bar",
     "extension"
   ],
-  "author": "Nico Bailon",
+  "author": "nekwebdev",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nicobailon/pi-powerline-footer.git"
+    "url": "git+https://github.com/nekwebdev/pi-warden.git"
+  },
+  "homepage": "https://github.com/nekwebdev/pi-warden#readme",
+  "bugs": {
+    "url": "https://github.com/nekwebdev/pi-warden/issues"
   },
   "scripts": {
     "test": "node --experimental-strip-types --test tests/**/*.test.ts"
