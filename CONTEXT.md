@@ -65,3 +65,9 @@ pi-emote-derived code and assets should be vendored into pi-warden rather than u
 The first warden panel code slice is a pure renderer that maps selected powerline segment values into the semantic 3 to 4 line status card. This slice intentionally does not include avatar rendering or terminal image protocol work yet.
 
 The renderer should be testable without Pi TUI integration. It should accept segment-like values and current activity/working-vibes text, then return rows for identity/capability, session/resource, project/mode, and optional activity/vibe.
+
+### Powerline segment adapter
+
+The next code slice is a pure adapter that converts existing pi-powerline-footer rendered segment outputs into the warden status-card input shape. This keeps the first integration seam narrow: existing upstream segment rendering can stay intact while the warden panel consumes a semantic adapter output.
+
+The adapter should strip ANSI styling from rendered powerline text, ignore invisible or empty segments, preserve all known upstream segment IDs by grouping them into semantic rows, and keep unknown/custom segment values as custom items rather than dropping them.
