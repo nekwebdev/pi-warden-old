@@ -55,10 +55,12 @@ Display mode and emote commands:
 - `/warden warden` — use the avatar-led warden panel
 - `/warden powerline` — use the original powerline-style visual fallback
 - `/warden emote default` — prefer the vendored PNG emotes when Kitty image protocol support is detected; safely falls back to ASCII
+- `/warden emote blue` — use the copied old default PNG profile; safely falls back to ASCII
 - `/warden emote ascii` — force the ASCII fallback emotes
 - `/powerline display warden` — compatibility alias
 - `/powerline display powerline` — compatibility alias
 - `/powerline emote default` — compatibility alias for the default emote renderer
+- `/powerline emote blue` — compatibility alias for the blue emote profile
 - `/powerline emote ascii` — compatibility alias for the ASCII emote renderer
 
 Other compatibility commands remain available: toggle with `/powerline`, switch presets with `/powerline <name>`, fixed-editor mode with `/powerline fixed-editor on|off|toggle`, and wheel mode with `/powerline mouse-scroll on|off|toggle`.
@@ -82,7 +84,7 @@ You can also set it in `~/.pi/agent/settings.json` or project-local `.pi/setting
 }
 ```
 
-Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you want native terminal selection instead of fixed-editor mouse handling. Set `"displayMode": "powerline"` if you want the original powerline visual fallback. Set `"emote": "ascii"` to force ASCII emotes; the default `"emote": "default"` prefers PNG image emotes in Kitty-protocol-capable terminals and falls back to ASCII otherwise. Display-mode, emote-mode, and preset commands write to an existing `warden` config first, preserve an existing `powerline` compatibility config when present, and create `warden` for new config files.
+Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you want native terminal selection instead of fixed-editor mouse handling. Set `"displayMode": "powerline"` if you want the original powerline visual fallback. Set `"emote": "ascii"` to force ASCII emotes; the default `"emote": "default"` prefers PNG image emotes in Kitty-protocol-capable terminals and falls back to ASCII otherwise. Set `"emote": "blue"` to use the copied old default PNG profile. Display-mode, emote-mode, and preset commands write to an existing `warden` config first, preserve an existing `powerline` compatibility config when present, and create `warden` for new config files.
 
 | Preset | Description |
 |--------|-------------|
@@ -109,7 +111,7 @@ Supported avatar states:
 | State | Activity mapping | ASCII | Image assets | Notes |
 |-------|------------------|-------|--------------|-------|
 | `hi` | greeting, hello, hey | Implemented | Implemented | Greeting state. |
-| `idle` | missing or ambiguous activity | Implemented | Implemented | Supports `default` and `blink`. |
+| `idle` | missing or ambiguous activity | Implemented | Implemented | Supports `default`, `mid`, and `blink` when image profile metadata declares `mid`; two-image profiles keep old blink timing. |
 | `think` | thinking, reasoning | Implemented | Implemented | Supports `default` and `hard`. |
 | `talk` | answering, replying, conversation | Implemented | Implemented | Weighted mouth frames. |
 | `read` | reading | Implemented | Implemented | Deterministic frame cycling. |
@@ -129,7 +131,7 @@ Supported avatar states:
 | Weighted talk mouth selection | Implemented | Injected `random` source gives deterministic boundary-tested selection. |
 | Renderer capability seam | Implemented | Callers inject capabilities; unsupported image output falls back to ASCII. |
 | Kitty image-protocol line rendering | Implemented | Isolated in `warden-panel/emote-image-renderer.ts`. |
-| Default runtime behavior | Implemented | `emote: "default"` prefers Kitty image-protocol output when terminal support is detected and falls back to ASCII; `emote: "ascii"` forces ASCII. |
+| Default runtime behavior | Implemented | `emote: "default"` prefers Kitty image-protocol output when terminal support is detected and falls back to ASCII; `emote: "blue"` selects the copied old default PNG profile; `emote: "ascii"` forces ASCII. |
 | Terminal capability auto-detection | Implemented | Detects Kitty, WezTerm, and Ghostty terminal identities; `PI_WARDEN_EMOTE_IMAGES=1` forces image mode and `=0` disables it. |
 | Animated timing loops | Deferred | Frame selection is deterministic and caller-driven; no long-lived avatar animation loop yet. |
 | Byte-for-byte pi-emote internals | Deferred | pi-warden intentionally keeps a thin adapter rather than importing unstable pi-emote internals. |

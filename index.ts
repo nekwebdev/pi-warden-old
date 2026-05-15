@@ -42,7 +42,7 @@ import {
   renderWardenDisplayLines,
   type IdlePulseAnimationState,
 } from "./warden-panel/display.ts";
-import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, type IdleEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
+import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, imageEmoteProfileHasIdleMidFrame, type IdleEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
 import { selectWardenConfigSetting, selectWardenConfigWriteKey } from "./warden-panel/settings.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
 import { emergencyTerminalModeReset, TerminalSplitCompositor } from "./fixed-editor/terminal-split.ts";
@@ -1907,7 +1907,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   });
 
   pi.registerCommand("warden", {
-    description: "Configure pi-warden display and emote modes (warden, powerline, emote default|ascii)",
+    description: "Configure pi-warden display and emote modes (warden, powerline, emote default|blue|ascii)",
     handler: async (args, ctx) => {
       currentCtx = ctx;
       const action = parseWardenDisplayCommand(args);
@@ -1920,7 +1920,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         return;
       }
 
-      ctx.ui.notify("Usage: /warden warden|powerline|emote default|ascii", "info");
+      ctx.ui.notify("Usage: /warden warden|powerline|emote default|blue|ascii", "info");
     },
   });
 
@@ -2312,7 +2312,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     }
 
     lastAvatarActivityState = "idle";
-    const step = advanceIdleEmoteAnimation(idleEmoteAnimationState, { nowMs, random: Math.random });
+    const step = advanceIdleEmoteAnimation(idleEmoteAnimationState, {
+      nowMs,
+      random: Math.random,
+      idleMidFrame: config.emote !== "ascii" && imageEmoteProfileHasIdleMidFrame(config.emote),
+    });
     idleEmoteAnimationState = step.state;
     requestStatusRender(step.nextDelayMs);
     return step.variant;

@@ -1,6 +1,7 @@
 {
   "idle": {
     "default": "idle.png",
+    "mid": "idle_mid.png",
     "blink": "idle_blink.png"
   },
   "think": {

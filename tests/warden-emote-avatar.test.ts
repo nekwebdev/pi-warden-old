@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, renderEmoteAvatarForActivity, selectAsciiEmoteFrame } from "../warden-panel/emote-avatar.ts";
+import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, imageEmoteProfileHasIdleMidFrame, renderEmoteAvatarForActivity, selectAsciiEmoteFrame } from "../warden-panel/emote-avatar.ts";
 import { renderKittyImageLine } from "../warden-panel/emote-image-renderer.ts";
 
 function vendoredFallbackStates(): string[] {
@@ -100,6 +100,23 @@ test("avatar renderer selects vendored image metadata when image is supported", 
   assert.deepEqual(rendered.lines, [renderKittyImageLine(rendered.imagePath)]);
 });
 
+test("avatar renderer can select the copied blue image profile", () => {
+  const rendered = renderEmoteAvatarForActivity("thinking hard about approach", {
+    capabilities: { ascii: true, image: true },
+    preferredRenderer: "image",
+    profile: "blue",
+    variant: "hard",
+  });
+
+  assert.equal(rendered.kind, "image");
+  assert.equal(rendered.imagePath.endsWith("/emotes/pi-emote/blue/think/think_hard.png"), true);
+});
+
+test("idle image profile mid-frame support is driven by emotes metadata", () => {
+  assert.equal(imageEmoteProfileHasIdleMidFrame("default"), true);
+  assert.equal(imageEmoteProfileHasIdleMidFrame("blue"), false);
+});
+
 test("Kitty image renderer embeds PNG payload like pi-emote instead of sending a file path", () => {
   const imagePath = "emotes/pi-emote/default/think/think_hard.png";
   const expectedPayload = readFileSync(imagePath).toString("base64");
@@ -174,4 +191,56 @@ test("idle animation supports pi-emote double blinks without randomizing every r
   const done = advanceIdleEmoteAnimation(secondBlink.state, { nowMs: 4_400, random: () => 0 });
   assert.equal(done.variant, "default");
   assert.equal(done.state.nextBlinkAtMs, 7_400);
+});
+
+test("three-frame idle animation uses mid blink timing when profile metadata supports it", () => {
+  const state = createIdleEmoteAnimationState({ nowMs: 1_000, random: () => 0 });
+
+  const midClosing = advanceIdleEmoteAnimation(state, { nowMs: 4_000, random: () => 0.5, idleMidFrame: true });
+  assert.equal(midClosing.variant, "mid");
+  assert.equal(midClosing.nextDelayMs, 45);
+
+  const closed = advanceIdleEmoteAnimation(midClosing.state, { nowMs: 4_045, random: () => 0.5, idleMidFrame: true });
+  assert.equal(closed.variant, "blink");
+  assert.equal(closed.nextDelayMs, 35);
+
+  const midOpening = advanceIdleEmoteAnimation(closed.state, { nowMs: 4_080, random: () => 0.5, idleMidFrame: true });
+  assert.equal(midOpening.variant, "mid");
+  assert.equal(midOpening.nextDelayMs, 45);
+
+  const reopened = advanceIdleEmoteAnimation(midOpening.state, { nowMs: 4_125, random: () => 0.25, idleMidFrame: true });
+  assert.equal(reopened.variant, "default");
+  assert.equal(reopened.state.nextBlinkAtMs, 7_875);
+});
+
+test("three-frame double blink uses varied timings and longer open pause", () => {
+  const state = createIdleEmoteAnimationState({ nowMs: 1_000, random: () => 0 });
+
+  const firstMid = advanceIdleEmoteAnimation(state, { nowMs: 4_000, random: () => 0.10, idleMidFrame: true });
+  assert.equal(firstMid.variant, "mid");
+  assert.equal(firstMid.nextDelayMs, 34);
+
+  const firstClosed = advanceIdleEmoteAnimation(firstMid.state, { nowMs: 4_034, random: () => 0.99, idleMidFrame: true });
+  assert.equal(firstClosed.variant, "blink");
+  assert.equal(firstClosed.nextDelayMs, 30);
+
+  const firstOpenMid = advanceIdleEmoteAnimation(firstClosed.state, { nowMs: 4_064, random: () => 0.99, idleMidFrame: true });
+  assert.equal(firstOpenMid.variant, "mid");
+  assert.equal(firstOpenMid.nextDelayMs, 45);
+
+  const pauseOpen = advanceIdleEmoteAnimation(firstOpenMid.state, { nowMs: 4_109, random: () => 0.99, idleMidFrame: true });
+  assert.equal(pauseOpen.variant, "default");
+  assert.equal(pauseOpen.nextDelayMs, 120);
+
+  const secondMid = advanceIdleEmoteAnimation(pauseOpen.state, { nowMs: 4_229, random: () => 0.99, idleMidFrame: true });
+  assert.equal(secondMid.variant, "mid");
+  assert.equal(secondMid.nextDelayMs, 40);
+
+  const secondClosed = advanceIdleEmoteAnimation(secondMid.state, { nowMs: 4_269, random: () => 0.99, idleMidFrame: true });
+  assert.equal(secondClosed.variant, "blink");
+  assert.equal(secondClosed.nextDelayMs, 25);
+
+  const secondOpenMid = advanceIdleEmoteAnimation(secondClosed.state, { nowMs: 4_294, random: () => 0.99, idleMidFrame: true });
+  assert.equal(secondOpenMid.variant, "mid");
+  assert.equal(secondOpenMid.nextDelayMs, 40);
 });

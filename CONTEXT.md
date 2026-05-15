@@ -168,9 +168,9 @@ The parity matrix marks implemented seams and behavior, fallback-capable default
 
 ### ADR 0002 slice 8: emote mode command and default image fallback
 
-The eighth ADR 0002 slice adds the preferred emote renderer command surface. `/warden emote default` stores `emote: "default"` and `/warden emote ascii` stores `emote: "ascii"`; `/powerline emote default|ascii` remain compatibility aliases through the same parser and persistence path.
+The eighth ADR 0002 slice adds the preferred emote renderer command surface. `/warden emote default` stores `emote: "default"`, `/warden emote blue` stores `emote: "blue"`, and `/warden emote ascii` stores `emote: "ascii"`; `/powerline emote default|blue|ascii` remain compatibility aliases through the same parser and persistence path.
 
-`emote: "default"` prefers vendored PNG avatars when Kitty image protocol support is detected, while preserving safe ASCII fallback when image support is absent. `emote: "ascii"` forces ASCII even in image-capable terminals. Terminal support is detected from Kitty/WezTerm/Ghostty terminal identity, and `PI_WARDEN_EMOTE_IMAGES=1|0` can force or disable image output for targeted testing.
+`emote: "default"` prefers vendored PNG avatars when Kitty image protocol support is detected, while preserving safe ASCII fallback when image support is absent. `emote: "blue"` selects the copied old default PNG profile with the same image-capability fallback rules. `emote: "ascii"` forces ASCII even in image-capable terminals. Terminal support is detected from Kitty/WezTerm/Ghostty terminal identity, and `PI_WARDEN_EMOTE_IMAGES=1|0` can force or disable image output for targeted testing.
 
 The image path selected by `renderEmoteAvatarForActivity` now resolves to an absolute package path before emitting Kitty protocol output, so the runtime does not depend on Pi's current working directory. The setting is parsed from the preferred `warden` config key and preserved by the same compatibility-first write-key behavior used for display mode and presets.
 
@@ -205,5 +205,9 @@ Idle warden mode now has two coordinated animation seams:
 - `advanceIdlePulseAnimation`, `createIdlePulseAnimationState`, and `renderIdlePulseActivity` animate an `Idle` spinner for randomized spin/rest windows, using the render scheduler to request the next frame without inventing explicit work activity.
 
 `createRenderScheduler` now lets earlier animation timers replace slower pending renders while ignoring stale cleared callbacks through a generation guard. This keeps long idle rests from blocking near-term blink or pulse frames and preserves existing render coalescing behavior.
+
+The next idle-image slice extends the idle blink sequence while preserving strict compatibility for existing two-image profiles. Idle image profiles declare frames through their profile `emotes.json`. Existing profiles with only `idle.default: "idle.png"` and `idle.blink: "idle_blink.png"` keep the current two-frame timing: single blink holds the closed frame for 150ms, and double blink uses 150ms closed, 100ms open pause, and 150ms closed. Profiles that add `idle.mid: "idle_mid.png"` opt into a three-frame transition: single blink uses `idle_mid.png` for 45ms, `idle_blink.png` for 35ms, then `idle_mid.png` for 45ms. Double blink uses a varied sequence of 34ms mid, 30ms closed, 45ms mid, 120ms open pause, 40ms mid, 25ms closed, and 40ms mid. Missing `idle.mid` does not approximate with the closed frame; it keeps strict old two-image behavior. The vendored `default` profile may move to the three-image idle sequence, while the `blue` profile remains the old two-image-compatible profile.
+
+The `/warden emote` command surface should include the `blue` profile in addition to `default` and `ascii`. `default` remains the preferred image-capable profile with ASCII fallback, `ascii` keeps forcing the text fallback, and `blue` selects the copied old default PNG profile for users who want the previous two-image visual behavior.
 
 The current slice is covered by focused tests for idle blink timing, double blinks, idle pulse spin/rest behavior, activity-first warden rows, image/ASCII variant selection, and the scheduler replacement path.

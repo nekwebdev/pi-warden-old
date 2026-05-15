@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-ADR 0001 decided that pi-warden should vendor selected `cgxeiji/pi-emote` code/assets instead of running pi-emote as a separate extension or importing unstable internals. The repository now includes the pi-emote MIT license, default PNG assets, default emote metadata, and ASCII fallback assets under `emotes/pi-emote/`.
+ADR 0001 decided that pi-warden should vendor selected `cgxeiji/pi-emote` code/assets instead of running pi-emote as a separate extension or importing unstable internals. The repository now includes the pi-emote MIT license, PNG profile assets, emote metadata, and ASCII fallback assets under `emotes/pi-emote/`.
 
 The current runtime implementation is intentionally smaller than full pi-emote behavior:
 
@@ -19,7 +19,7 @@ The current runtime implementation is intentionally smaller than full pi-emote b
 The vendored assets expose more behavior than the runtime currently uses:
 
 - ASCII fallback states include `hi`, `idle.default`, `idle.blink`, `think.default`, `think.hard`, weighted-style `talk` mouth frames, `read`, `write`, `tool`, `failure`, and `compact`.
-- Default PNG metadata includes image-backed `idle`, `think`, and weighted `talk` frames.
+- PNG metadata includes image-backed `idle`, `think`, and weighted `talk` frames, with profile-specific metadata such as optional `idle.mid` for three-frame idle blink sequences.
 - The current runtime does not parse the vendored metadata as data, does not cycle frames, does not model weighted talk behavior, and does not choose between image and ASCII renderers based on terminal capability.
 
 pi-warden should reach practical pi-emote runtime parity without violating ADR 0001's thin-overlay constraint. The integration must remain rebase-friendly against `nicobailon/pi-powerline-footer` and must keep upstream status/powerline behavior available as a fallback.
@@ -103,7 +103,7 @@ Add image-backed rendering only after the ASCII and capability seams are stable.
 
 Acceptance criteria:
 
-- Image-backed rendering uses vendored `emotes/pi-emote/default/` assets and metadata.
+- Image-backed rendering uses vendored `emotes/pi-emote/<profile>/` assets and metadata.
 - Unsupported terminals fall back to ASCII with no broken escape output.
 - The implementation avoids broad changes to upstream fixed-editor or terminal-split code.
 - Tests cover renderer selection and fallback; any terminal-specific escape output is isolated in a small module.

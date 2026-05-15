@@ -4,7 +4,8 @@ import { renderWardenPanelLayout } from "./layout.ts";
 import { renderWardenStatusCard } from "./status-card.ts";
 
 export type WardenDisplayMode = "powerline" | "warden";
-export type WardenEmoteMode = "default" | "ascii";
+export type WardenImageEmoteProfile = "default" | "blue";
+export type WardenEmoteMode = WardenImageEmoteProfile | "ascii";
 
 export interface WardenDisplayInput {
   mode?: WardenDisplayMode;
@@ -175,6 +176,7 @@ function avatarRenderOptionsForEmoteMode(input: WardenDisplayInput): EmoteAvatar
     : {
       capabilities: { ascii: true, image: input.imageCapable === true },
       preferredRenderer: "image" as const,
+      profile: input.emoteMode ?? "default",
       widthCells,
     };
 

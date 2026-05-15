@@ -4,8 +4,10 @@
 // License: MIT, Copyright (c) 2026 Eiji Onchi.
 
 import { renderKittyImageLine } from "./emote-image-renderer.ts";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { WardenImageEmoteProfile } from "./display.ts";
 
 export type AsciiEmoteState =
   | "hi"
@@ -33,22 +35,31 @@ export interface AsciiEmoteFrameSelection {
   random?: () => number;
 }
 
-export type IdleEmoteAnimationPhase = "waiting" | "blink" | "betweenDoubleBlink" | "secondBlink" | "finishingDoubleBlink";
+export type IdleEmoteAnimationVariant = "default" | "mid" | "blink";
+export type IdleEmoteAnimationPhase = "waiting" | "blink" | "betweenDoubleBlink" | "secondBlink" | "finishingDoubleBlink" | "threeFrame";
+
+interface IdleEmoteAnimationSequenceFrame {
+  variant: IdleEmoteAnimationVariant;
+  durationMs: number;
+}
 
 export interface IdleEmoteAnimationState {
   nextBlinkAtMs: number;
   phase: IdleEmoteAnimationPhase;
+  sequence?: readonly IdleEmoteAnimationSequenceFrame[];
+  sequenceIndex?: number;
 }
 
 export interface IdleEmoteAnimationOptions {
   nowMs?: number;
   random?: () => number;
   blinkIntervalMs?: readonly [number, number];
+  idleMidFrame?: boolean;
 }
 
 export interface IdleEmoteAnimationStep {
   state: IdleEmoteAnimationState;
-  variant: "default" | "blink";
+  variant: IdleEmoteAnimationVariant;
   nextDelayMs: number;
 }
 
@@ -62,6 +73,7 @@ export interface EmoteAvatarRenderCapabilities {
 export interface EmoteAvatarRenderOptions extends AsciiEmoteFrameSelection {
   capabilities?: EmoteAvatarRenderCapabilities;
   preferredRenderer?: EmoteAvatarRendererKind;
+  profile?: WardenImageEmoteProfile;
   widthCells?: number;
 }
 
@@ -98,31 +110,61 @@ const PI_EMOTE_ASCII_CATALOGUE: AsciiEmoteCatalogue = {
   compact: "(-᷅ _ -᷄;)",
 } as const;
 
-const PI_EMOTE_IMAGE_CATALOGUE: AsciiEmoteCatalogue = {
-  hi: ["emotes/pi-emote/default/hi/hi1.png", "emotes/pi-emote/default/hi/hi2.png"],
-  idle: {
-    default: "emotes/pi-emote/default/idle/idle.png",
-    blink: "emotes/pi-emote/default/idle/idle_blink.png",
-  },
-  think: {
-    default: "emotes/pi-emote/default/think/think.png",
-    hard: "emotes/pi-emote/default/think/think_hard.png",
-  },
-  talk: {
-    close: "emotes/pi-emote/default/talk/talk_close.png",
-    open_small: "emotes/pi-emote/default/talk/talk_small.png",
-    open_medium: "emotes/pi-emote/default/talk/talk_mid.png",
-    open_wide: "emotes/pi-emote/default/talk/talk_wide.png",
-  },
-  read: ["emotes/pi-emote/default/read/read1.png", "emotes/pi-emote/default/read/read2.png"],
-  write: ["emotes/pi-emote/default/write/write1.png", "emotes/pi-emote/default/write/write2.png"],
-  tool: ["emotes/pi-emote/default/tool/tool1.png", "emotes/pi-emote/default/tool/tool2.png"],
-  failure: ["emotes/pi-emote/default/failure/failure1.png", "emotes/pi-emote/default/failure/failure2.png"],
-  compact: "emotes/pi-emote/default/compact/compact1.png",
-} as const;
-
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(MODULE_DIR, "..");
+
+type ImageEmoteMetadata = Readonly<Record<string, unknown>>;
+
+function loadImageEmoteMetadata(profile: WardenImageEmoteProfile): ImageEmoteMetadata {
+  return JSON.parse(readFileSync(resolve(PACKAGE_ROOT, "emotes/pi-emote", profile, "emotes.json"), "utf8")) as ImageEmoteMetadata;
+}
+
+function imagePathForProfile(profile: WardenImageEmoteProfile, state: string, fileName: string): string {
+  return `emotes/pi-emote/${profile}/${state}/${fileName}`;
+}
+
+function stateMetadataToEntry(profile: WardenImageEmoteProfile, state: string, metadata: unknown): AsciiEmoteEntry {
+  if (typeof metadata === "object" && metadata !== null && !Array.isArray(metadata)) {
+    const raw = metadata as Record<string, unknown>;
+    if (typeof raw.weights === "object" && raw.weights !== null && !Array.isArray(raw.weights)) {
+      const weightedFiles = Object.keys(raw.weights);
+      return {
+        close: imagePathForProfile(profile, state, weightedFiles[0] ?? `${state}_close.png`),
+        open_small: imagePathForProfile(profile, state, weightedFiles[1] ?? `${state}_small.png`),
+        open_medium: imagePathForProfile(profile, state, weightedFiles[2] ?? `${state}_mid.png`),
+        open_wide: imagePathForProfile(profile, state, weightedFiles[3] ?? `${state}_wide.png`),
+      };
+    }
+
+    const entry: Record<string, string> = {};
+    for (const [variant, fileName] of Object.entries(raw)) {
+      if (typeof fileName === "string") entry[variant] = imagePathForProfile(profile, state, fileName);
+    }
+    return entry;
+  }
+
+  return imagePathForProfile(profile, state, `${state}1.png`);
+}
+
+function buildImageCatalogue(profile: WardenImageEmoteProfile): AsciiEmoteCatalogue {
+  const metadata = loadImageEmoteMetadata(profile);
+  return {
+    hi: [imagePathForProfile(profile, "hi", "hi1.png"), imagePathForProfile(profile, "hi", "hi2.png")],
+    idle: stateMetadataToEntry(profile, "idle", metadata.idle),
+    think: stateMetadataToEntry(profile, "think", metadata.think),
+    talk: stateMetadataToEntry(profile, "talk", metadata.talk),
+    read: [imagePathForProfile(profile, "read", "read1.png"), imagePathForProfile(profile, "read", "read2.png")],
+    write: [imagePathForProfile(profile, "write", "write1.png"), imagePathForProfile(profile, "write", "write2.png")],
+    tool: [imagePathForProfile(profile, "tool", "tool1.png"), imagePathForProfile(profile, "tool", "tool2.png")],
+    failure: [imagePathForProfile(profile, "failure", "failure1.png"), imagePathForProfile(profile, "failure", "failure2.png")],
+    compact: imagePathForProfile(profile, "compact", "compact1.png"),
+  };
+}
+
+const PI_EMOTE_IMAGE_CATALOGUES: Readonly<Record<WardenImageEmoteProfile, AsciiEmoteCatalogue>> = {
+  default: buildImageCatalogue("default"),
+  blue: buildImageCatalogue("blue"),
+} as const;
 
 const TALK_FRAME_WEIGHTS = [
   { variant: "close", weight: 0.15 },
@@ -135,6 +177,20 @@ const DEFAULT_BLINK_INTERVAL_MS = [3000, 6000] as const;
 const BLINK_DURATION_MS = 150;
 const DOUBLE_BLINK_GAP_MS = 100;
 const DOUBLE_BLINK_PROBABILITY = 0.15;
+const THREE_FRAME_SINGLE_BLINK_SEQUENCE: readonly IdleEmoteAnimationSequenceFrame[] = [
+  { variant: "mid", durationMs: 45 },
+  { variant: "blink", durationMs: 35 },
+  { variant: "mid", durationMs: 45 },
+] as const;
+const THREE_FRAME_DOUBLE_BLINK_SEQUENCE: readonly IdleEmoteAnimationSequenceFrame[] = [
+  { variant: "mid", durationMs: 34 },
+  { variant: "blink", durationMs: 30 },
+  { variant: "mid", durationMs: 45 },
+  { variant: "default", durationMs: 120 },
+  { variant: "mid", durationMs: 40 },
+  { variant: "blink", durationMs: 25 },
+  { variant: "mid", durationMs: 40 },
+] as const;
 
 function isFrameList(entry: AsciiEmoteEntry): entry is ReadonlyArray<string> {
   return Array.isArray(entry);
@@ -185,6 +241,43 @@ export function advanceIdleEmoteAnimation(
   const nowMs = options.nowMs ?? Date.now();
   const blinkIntervalMs = options.blinkIntervalMs ?? DEFAULT_BLINK_INTERVAL_MS;
 
+  if (state.phase === "threeFrame") {
+    const sequence = state.sequence ?? THREE_FRAME_SINGLE_BLINK_SEQUENCE;
+    const sequenceIndex = state.sequenceIndex ?? 0;
+    const previousFrame = sequence[Math.max(0, sequenceIndex - 1)] ?? { variant: "default", durationMs: 0 };
+    if (nowMs < state.nextBlinkAtMs) {
+      return {
+        state,
+        variant: previousFrame.variant,
+        nextDelayMs: clampDelayMs(state.nextBlinkAtMs - nowMs),
+      };
+    }
+
+    const nextFrame = sequence[sequenceIndex];
+    if (nextFrame) {
+      return {
+        state: {
+          phase: "threeFrame",
+          nextBlinkAtMs: nowMs + nextFrame.durationMs,
+          sequence,
+          sequenceIndex: sequenceIndex + 1,
+        },
+        variant: nextFrame.variant,
+        nextDelayMs: nextFrame.durationMs,
+      };
+    }
+
+    const nextDelayMs = randomInRange(options.random, blinkIntervalMs);
+    return {
+      state: {
+        phase: "waiting",
+        nextBlinkAtMs: nowMs + nextDelayMs,
+      },
+      variant: "default",
+      nextDelayMs: clampDelayMs(nextDelayMs),
+    };
+  }
+
   if (state.phase === "waiting") {
     if (nowMs < state.nextBlinkAtMs) {
       return {
@@ -195,6 +288,21 @@ export function advanceIdleEmoteAnimation(
     }
 
     const doubleBlink = normalizedRandom(options.random) < DOUBLE_BLINK_PROBABILITY;
+    if (options.idleMidFrame === true) {
+      const sequence = doubleBlink ? THREE_FRAME_DOUBLE_BLINK_SEQUENCE : THREE_FRAME_SINGLE_BLINK_SEQUENCE;
+      const firstFrame = sequence[0];
+      return {
+        state: {
+          phase: "threeFrame",
+          nextBlinkAtMs: nowMs + firstFrame.durationMs,
+          sequence,
+          sequenceIndex: 1,
+        },
+        variant: firstFrame.variant,
+        nextDelayMs: firstFrame.durationMs,
+      };
+    }
+
     return {
       state: {
         phase: doubleBlink ? "betweenDoubleBlink" : "blink",
@@ -340,14 +448,20 @@ export function classifyEmoteActivity(activity: string | undefined): EmoteActivi
   return "idle";
 }
 
+export function imageEmoteProfileHasIdleMidFrame(profile: WardenImageEmoteProfile): boolean {
+  const idleEntry = PI_EMOTE_IMAGE_CATALOGUES[profile].idle;
+  return typeof idleEntry === "object" && !isFrameList(idleEntry) && typeof idleEntry.mid === "string";
+}
+
 function selectImageEmotePath(
   state: AsciiEmoteState,
-  selection: AsciiEmoteFrameSelection = {},
+  selection: EmoteAvatarRenderOptions = {},
 ): string {
-  const entry = PI_EMOTE_IMAGE_CATALOGUE[state] ?? PI_EMOTE_IMAGE_CATALOGUE.idle;
+  const catalogue = PI_EMOTE_IMAGE_CATALOGUES[selection.profile ?? "default"];
+  const entry = catalogue[state] ?? catalogue.idle;
   if (typeof entry === "string") return entry;
   if (isFrameList(entry)) {
-    return entry[normalizeSequenceIndex(selection.sequenceIndex, entry.length)] ?? defaultFrameForEntry(PI_EMOTE_IMAGE_CATALOGUE.idle);
+    return entry[normalizeSequenceIndex(selection.sequenceIndex, entry.length)] ?? defaultFrameForEntry(catalogue.idle);
   }
   const variant = selection.random && state === "talk"
     ? selectWeightedTalkVariant(selection.random)

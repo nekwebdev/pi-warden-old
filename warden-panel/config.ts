@@ -13,7 +13,7 @@ export function normalizeWardenDisplayMode(value: unknown): WardenDisplayMode {
 export function normalizeWardenEmoteMode(value: unknown): WardenEmoteMode {
   if (typeof value !== "string") return "default";
   const normalized = value.trim().toLowerCase();
-  return normalized === "ascii" || normalized === "default" ? normalized : "default";
+  return normalized === "ascii" || normalized === "default" || normalized === "blue" ? normalized : "default";
 }
 
 export function nextWardenDisplayModeSetting(
