@@ -57,3 +57,11 @@ pi-emote-derived code and assets should be vendored into pi-warden rather than u
 - Keep upstream feature behavior intact unless explicitly replaced by the warden panel.
 - Use pi-emote as an inspiration and selective code source for avatar behavior, not as an independent side-by-side extension by default.
 - Keep commits separated so future rebases can distinguish upstream import, package rename, warden panel additions, and avatar integration.
+
+## Implementation Slices
+
+### Warden semantic status-card renderer
+
+The first warden panel code slice is a pure renderer that maps selected powerline segment values into the semantic 3 to 4 line status card. This slice intentionally does not include avatar rendering or terminal image protocol work yet.
+
+The renderer should be testable without Pi TUI integration. It should accept segment-like values and current activity/working-vibes text, then return rows for identity/capability, session/resource, project/mode, and optional activity/vibe.
