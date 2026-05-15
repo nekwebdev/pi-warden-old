@@ -178,18 +178,18 @@ const BLINK_DURATION_MS = 150;
 const DOUBLE_BLINK_GAP_MS = 100;
 const DOUBLE_BLINK_PROBABILITY = 0.15;
 const THREE_FRAME_SINGLE_BLINK_SEQUENCE: readonly IdleEmoteAnimationSequenceFrame[] = [
-  { variant: "mid", durationMs: 45 },
-  { variant: "blink", durationMs: 35 },
-  { variant: "mid", durationMs: 45 },
+  { variant: "mid", durationMs: 100 },
+  { variant: "blink", durationMs: 100 },
+  { variant: "mid", durationMs: 120 },
 ] as const;
 const THREE_FRAME_DOUBLE_BLINK_SEQUENCE: readonly IdleEmoteAnimationSequenceFrame[] = [
-  { variant: "mid", durationMs: 34 },
-  { variant: "blink", durationMs: 30 },
-  { variant: "mid", durationMs: 45 },
+  { variant: "mid", durationMs: 80 },
+  { variant: "blink", durationMs: 70 },
+  { variant: "mid", durationMs: 90 },
   { variant: "default", durationMs: 120 },
-  { variant: "mid", durationMs: 40 },
-  { variant: "blink", durationMs: 25 },
-  { variant: "mid", durationMs: 40 },
+  { variant: "mid", durationMs: 70 },
+  { variant: "blink", durationMs: 60 },
+  { variant: "mid", durationMs: 80 },
 ] as const;
 
 function isFrameList(entry: AsciiEmoteEntry): entry is ReadonlyArray<string> {

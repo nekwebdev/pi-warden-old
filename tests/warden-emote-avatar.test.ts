@@ -198,19 +198,19 @@ test("three-frame idle animation uses mid blink timing when profile metadata sup
 
   const midClosing = advanceIdleEmoteAnimation(state, { nowMs: 4_000, random: () => 0.5, idleMidFrame: true });
   assert.equal(midClosing.variant, "mid");
-  assert.equal(midClosing.nextDelayMs, 45);
+  assert.equal(midClosing.nextDelayMs, 100);
 
-  const closed = advanceIdleEmoteAnimation(midClosing.state, { nowMs: 4_045, random: () => 0.5, idleMidFrame: true });
+  const closed = advanceIdleEmoteAnimation(midClosing.state, { nowMs: 4_100, random: () => 0.5, idleMidFrame: true });
   assert.equal(closed.variant, "blink");
-  assert.equal(closed.nextDelayMs, 35);
+  assert.equal(closed.nextDelayMs, 100);
 
-  const midOpening = advanceIdleEmoteAnimation(closed.state, { nowMs: 4_080, random: () => 0.5, idleMidFrame: true });
+  const midOpening = advanceIdleEmoteAnimation(closed.state, { nowMs: 4_200, random: () => 0.5, idleMidFrame: true });
   assert.equal(midOpening.variant, "mid");
-  assert.equal(midOpening.nextDelayMs, 45);
+  assert.equal(midOpening.nextDelayMs, 120);
 
-  const reopened = advanceIdleEmoteAnimation(midOpening.state, { nowMs: 4_125, random: () => 0.25, idleMidFrame: true });
+  const reopened = advanceIdleEmoteAnimation(midOpening.state, { nowMs: 4_320, random: () => 0.25, idleMidFrame: true });
   assert.equal(reopened.variant, "default");
-  assert.equal(reopened.state.nextBlinkAtMs, 7_875);
+  assert.equal(reopened.state.nextBlinkAtMs, 8_070);
 });
 
 test("three-frame double blink uses varied timings and longer open pause", () => {
@@ -218,29 +218,29 @@ test("three-frame double blink uses varied timings and longer open pause", () =>
 
   const firstMid = advanceIdleEmoteAnimation(state, { nowMs: 4_000, random: () => 0.10, idleMidFrame: true });
   assert.equal(firstMid.variant, "mid");
-  assert.equal(firstMid.nextDelayMs, 34);
+  assert.equal(firstMid.nextDelayMs, 80);
 
-  const firstClosed = advanceIdleEmoteAnimation(firstMid.state, { nowMs: 4_034, random: () => 0.99, idleMidFrame: true });
+  const firstClosed = advanceIdleEmoteAnimation(firstMid.state, { nowMs: 4_080, random: () => 0.99, idleMidFrame: true });
   assert.equal(firstClosed.variant, "blink");
-  assert.equal(firstClosed.nextDelayMs, 30);
+  assert.equal(firstClosed.nextDelayMs, 70);
 
-  const firstOpenMid = advanceIdleEmoteAnimation(firstClosed.state, { nowMs: 4_064, random: () => 0.99, idleMidFrame: true });
+  const firstOpenMid = advanceIdleEmoteAnimation(firstClosed.state, { nowMs: 4_150, random: () => 0.99, idleMidFrame: true });
   assert.equal(firstOpenMid.variant, "mid");
-  assert.equal(firstOpenMid.nextDelayMs, 45);
+  assert.equal(firstOpenMid.nextDelayMs, 90);
 
-  const pauseOpen = advanceIdleEmoteAnimation(firstOpenMid.state, { nowMs: 4_109, random: () => 0.99, idleMidFrame: true });
+  const pauseOpen = advanceIdleEmoteAnimation(firstOpenMid.state, { nowMs: 4_240, random: () => 0.99, idleMidFrame: true });
   assert.equal(pauseOpen.variant, "default");
   assert.equal(pauseOpen.nextDelayMs, 120);
 
-  const secondMid = advanceIdleEmoteAnimation(pauseOpen.state, { nowMs: 4_229, random: () => 0.99, idleMidFrame: true });
+  const secondMid = advanceIdleEmoteAnimation(pauseOpen.state, { nowMs: 4_360, random: () => 0.99, idleMidFrame: true });
   assert.equal(secondMid.variant, "mid");
-  assert.equal(secondMid.nextDelayMs, 40);
+  assert.equal(secondMid.nextDelayMs, 70);
 
-  const secondClosed = advanceIdleEmoteAnimation(secondMid.state, { nowMs: 4_269, random: () => 0.99, idleMidFrame: true });
+  const secondClosed = advanceIdleEmoteAnimation(secondMid.state, { nowMs: 4_430, random: () => 0.99, idleMidFrame: true });
   assert.equal(secondClosed.variant, "blink");
-  assert.equal(secondClosed.nextDelayMs, 25);
+  assert.equal(secondClosed.nextDelayMs, 60);
 
-  const secondOpenMid = advanceIdleEmoteAnimation(secondClosed.state, { nowMs: 4_294, random: () => 0.99, idleMidFrame: true });
+  const secondOpenMid = advanceIdleEmoteAnimation(secondClosed.state, { nowMs: 4_490, random: () => 0.99, idleMidFrame: true });
   assert.equal(secondOpenMid.variant, "mid");
-  assert.equal(secondOpenMid.nextDelayMs, 40);
+  assert.equal(secondOpenMid.nextDelayMs, 80);
 });
