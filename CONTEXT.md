@@ -71,3 +71,9 @@ The renderer should be testable without Pi TUI integration. It should accept seg
 The next code slice is a pure adapter that converts existing pi-powerline-footer rendered segment outputs into the warden status-card input shape. This keeps the first integration seam narrow: existing upstream segment rendering can stay intact while the warden panel consumes a semantic adapter output.
 
 The adapter should strip ANSI styling from rendered powerline text, ignore invisible or empty segments, preserve all known upstream segment IDs by grouping them into semantic rows, and keep unknown/custom segment values as custom items rather than dropping them.
+
+### Warden panel layout renderer
+
+The next code slice is a pure layout renderer that combines avatar lines on the left with semantic status-card rows on the right. This slice still does not integrate with Pi's fixed editor UI and does not include terminal image protocol rendering.
+
+The layout renderer should be testable without Pi TUI integration. It should accept avatar text/placeholder lines, status rows, terminal width, and avatar width, then return rows where the avatar occupies the left column and status text occupies the right column with truncation for narrow widths.
