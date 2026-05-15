@@ -37,6 +37,7 @@ import { readCoreContextUsage } from "./context-usage.ts";
 import { createTrackedWorkingMessageSetter } from "./warden-panel/activity.ts";
 import { parseWardenDisplayCommand } from "./warden-panel/command.ts";
 import { renderWardenDisplayLines } from "./warden-panel/display.ts";
+import { selectWardenConfigSetting, selectWardenConfigWriteKey } from "./warden-panel/settings.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
 import { emergencyTerminalModeReset, TerminalSplitCompositor } from "./fixed-editor/terminal-split.ts";
 import { getDefaultColors } from "./theme.ts";
@@ -607,11 +608,13 @@ function writePowerlineSetting(cwd: string, update: (existingPowerlineSetting: u
     return false;
   }
 
-  const writeToProject = Object.prototype.hasOwnProperty.call(projectSettings, "powerline");
+  const writeToProject = Object.prototype.hasOwnProperty.call(projectSettings, "warden")
+    || Object.prototype.hasOwnProperty.call(projectSettings, "powerline");
   const settingsPath = writeToProject ? projectSettingsPath : globalSettingsPath;
   const settings = writeToProject ? projectSettings : globalSettings;
+  const settingKey = selectWardenConfigWriteKey(settings);
 
-  settings.powerline = update(settings.powerline);
+  settings[settingKey] = update(settings[settingKey]);
 
   try {
     mkdirSync(dirname(settingsPath), { recursive: true });
@@ -971,7 +974,7 @@ function computeResponsiveLayout(
 
 export default function powerlineFooter(pi: ExtensionAPI) {
   const startupSettings = readSettings();
-  config = parsePowerlineConfig(startupSettings.powerline, PRESET_NAMES);
+  config = parsePowerlineConfig(selectWardenConfigSetting(startupSettings), PRESET_NAMES);
   let resolvedShortcuts = resolveShortcutConfig(startupSettings);
   let bashModeSettings = parseBashModeSettings(startupSettings);
 
@@ -1239,7 +1242,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     bashModeSettings = parseBashModeSettings(settings);
     resolvedShortcuts = resolveShortcutConfig(settings);
     showLastPrompt = settings.showLastPrompt !== false;
-    config = parsePowerlineConfig(settings.powerline, PRESET_NAMES);
+    config = parsePowerlineConfig(selectWardenConfigSetting(settings), PRESET_NAMES);
     stashedPromptHistory = readPersistedStashHistory();
     bashModeActive = false;
     bashTranscript = new BashTranscriptStore(bashModeSettings);

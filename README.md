@@ -65,11 +65,11 @@ Fixed editor is on by default.
 - `/powerline fixed-editor on` — re-enable the fixed editor
 - `/powerline fixed-editor toggle` — switch between the two
 
-You can also set it in `~/.pi/agent/settings.json` or project-local `.pi/settings.json`:
+You can also set it in `~/.pi/agent/settings.json` or project-local `.pi/settings.json`. `warden` is the preferred pi-warden config key; `powerline` remains a compatibility key and is still read when `warden` is absent:
 
 ```json
 {
-  "powerline": {
+  "warden": {
     "preset": "default",
     "displayMode": "warden",
     "fixedEditor": false
@@ -77,7 +77,7 @@ You can also set it in `~/.pi/agent/settings.json` or project-local `.pi/setting
 }
 ```
 
-Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you want native terminal selection instead of fixed-editor mouse handling. Set `"displayMode": "powerline"` if you want the original powerline visual fallback.
+Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you want native terminal selection instead of fixed-editor mouse handling. Set `"displayMode": "powerline"` if you want the original powerline visual fallback. Display-mode and preset commands write to an existing `warden` config first, preserve an existing `powerline` compatibility config when present, and create `warden` for new config files.
 
 | Preset | Description |
 |--------|-------------|

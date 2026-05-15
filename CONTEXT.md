@@ -117,3 +117,9 @@ This is still the text/ASCII baseline. Terminal image protocol rendering and ani
 The next slice adds the preferred pi-warden command surface while preserving `/powerline` compatibility. `/warden warden` and `/warden powerline` switch display modes through the same persistence path as `/powerline display ...`.
 
 This satisfies the ADR direction that new `warden` command surfaces can become the preferred interface without removing existing powerline aliases.
+
+### Preferred `warden` config key
+
+The next slice completes the compatibility-first config rename. Startup and per-session settings parsing now prefer `warden` settings and fall back to `powerline` compatibility settings when `warden` is absent.
+
+Command persistence writes to an existing `warden` key first, preserves an existing `powerline` key for compatibility-only installs, and creates `warden` for new config files. This lets the preferred pi-warden config surface exist without breaking old pi-powerline-footer settings.

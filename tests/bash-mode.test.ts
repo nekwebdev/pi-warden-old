@@ -15,6 +15,16 @@ import {
 import { getIcons } from "../icons.ts";
 import { ManagedShellSession } from "../bash-mode/shell-session.ts";
 
+const MANAGED_SHELL_TEST_PATH = [
+  "/bin/zsh",
+  "/usr/bin/zsh",
+  "/bin/bash",
+  "/usr/bin/bash",
+  "/run/current-system/sw/bin/bash",
+  "/bin/sh",
+  "/run/current-system/sw/bin/sh",
+].find((path) => existsSync(path)) ?? "sh";
+
 function getMethod(target: object, name: string): Function {
   const method = Reflect.get(target, name);
   if (typeof method !== "function") {
@@ -455,7 +465,7 @@ test("managed shell session preserves cwd changes across commands", async () => 
   const childDir = join(cwd, "child");
   mkdirSync(childDir, { recursive: true });
   const store = new BashTranscriptStore({ transcriptMaxLines: 100, transcriptMaxBytes: 64 * 1024 });
-  const session = new ManagedShellSession("/bin/zsh", cwd, store, () => {}, () => {});
+  const session = new ManagedShellSession(MANAGED_SHELL_TEST_PATH, cwd, store, () => {}, () => {});
 
   try {
     await session.ensureReady();
@@ -485,7 +495,7 @@ test("managed shell session preserves cwd changes across commands", async () => 
 test("managed shell session recovers cleanly after interrupt", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "powerline-shell-interrupt-"));
   const store = new BashTranscriptStore({ transcriptMaxLines: 100, transcriptMaxBytes: 64 * 1024 });
-  const session = new ManagedShellSession("/bin/zsh", cwd, store, () => {}, () => {});
+  const session = new ManagedShellSession(MANAGED_SHELL_TEST_PATH, cwd, store, () => {}, () => {});
 
   const waitForCommand = async () => {
     const start = Date.now();
