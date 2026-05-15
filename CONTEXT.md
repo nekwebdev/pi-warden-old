@@ -111,3 +111,9 @@ The lower-level display seam still defaults to legacy powerline when called with
 The next slice vendors the pi-emote MIT license, default PNG emote set, and ASCII fallback assets under `emotes/pi-emote/`. The default warden avatar now uses pi-emote-derived ASCII idle/read/write/tool/think frames instead of the earlier placeholder glyph.
 
 This is still the text/ASCII baseline. Terminal image protocol rendering and animated frame transitions remain future work, but the repository now carries the pi-emote avatar assets and attribution required by ADR 0001.
+
+### Preferred `/warden` command alias
+
+The next slice adds the preferred pi-warden command surface while preserving `/powerline` compatibility. `/warden warden` and `/warden powerline` switch display modes through the same persistence path as `/powerline display ...`.
+
+This satisfies the ADR direction that new `warden` command surfaces can become the preferred interface without removing existing powerline aliases.

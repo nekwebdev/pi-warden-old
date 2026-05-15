@@ -35,6 +35,7 @@ import { createWelcomeDismissScheduler } from "./welcome-dismiss.ts";
 import { createRenderScheduler } from "./render-scheduler.ts";
 import { readCoreContextUsage } from "./context-usage.ts";
 import { createTrackedWorkingMessageSetter } from "./warden-panel/activity.ts";
+import { parseWardenDisplayCommand } from "./warden-panel/command.ts";
 import { renderWardenDisplayLines } from "./warden-panel/display.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
 import { emergencyTerminalModeReset, TerminalSplitCompositor } from "./fixed-editor/terminal-split.ts";
@@ -1731,6 +1732,20 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     requestStatusRender();
   });
 
+  function setDisplayMode(displayMode: PowerlineConfig["displayMode"], ctx: any): void {
+    config.displayMode = displayMode;
+    resetLayoutCache();
+    if (enabled) {
+      setupCustomEditor(ctx);
+    }
+
+    if (writePowerlineDisplayModeSetting(ctx.cwd, config.displayMode, config.preset)) {
+      ctx.ui.notify(`Warden display mode set to: ${config.displayMode}`, "info");
+    } else {
+      ctx.ui.notify(`Warden display mode set to: ${config.displayMode} (not persisted; check settings.json)`, "warning");
+    }
+  }
+
   // Command to toggle/configure
   pi.registerCommand("powerline", {
     description: "Configure powerline status (toggle, preset, display mode)",
@@ -1814,19 +1829,9 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         return;
       }
 
-      const displayModeMatch = /^(?:display|display-mode)\s+(powerline|warden)$/.exec(normalizedArgs);
-      if (displayModeMatch) {
-        config.displayMode = displayModeMatch[1] as PowerlineConfig["displayMode"];
-        resetLayoutCache();
-        if (enabled) {
-          setupCustomEditor(ctx);
-        }
-
-        if (writePowerlineDisplayModeSetting(ctx.cwd, config.displayMode, config.preset)) {
-          ctx.ui.notify(`Powerline display mode set to: ${config.displayMode}`, "info");
-        } else {
-          ctx.ui.notify(`Powerline display mode set to: ${config.displayMode} (not persisted; check settings.json)`, "warning");
-        }
+      const displayModeAction = parseWardenDisplayCommand(normalizedArgs);
+      if (displayModeAction) {
+        setDisplayMode(displayModeAction.displayMode, ctx);
         return;
       }
 
@@ -1849,6 +1854,20 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       // Show available presets
       const presetList = Object.keys(PRESETS).join(", ");
       ctx.ui.notify(`Available presets: ${presetList}`, "info");
+    },
+  });
+
+  pi.registerCommand("warden", {
+    description: "Configure pi-warden display mode (warden, powerline)",
+    handler: async (args, ctx) => {
+      currentCtx = ctx;
+      const action = parseWardenDisplayCommand(args);
+      if (action) {
+        setDisplayMode(action.displayMode, ctx);
+        return;
+      }
+
+      ctx.ui.notify("Usage: /warden warden|powerline", "info");
     },
   });
 
