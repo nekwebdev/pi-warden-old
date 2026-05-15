@@ -60,9 +60,9 @@ export function renderWardenStatusCard(input: WardenStatusCardInput): string[] {
   const activity = present(input.activity);
 
   return [
+    activity ?? "",
     infoValues.join(INFO_SEPARATOR),
     extensionStatus,
     projectValues.join(PROJECT_SEPARATOR),
-    activity ?? "",
   ];
 }

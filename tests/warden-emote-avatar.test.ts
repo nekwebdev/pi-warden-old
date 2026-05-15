@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { classifyEmoteActivity, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, renderEmoteAvatarForActivity, selectAsciiEmoteFrame } from "../warden-panel/emote-avatar.ts";
+import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, renderEmoteAvatarForActivity, selectAsciiEmoteFrame } from "../warden-panel/emote-avatar.ts";
 import { renderKittyImageLine } from "../warden-panel/emote-image-renderer.ts";
 
 function vendoredFallbackStates(): string[] {
@@ -126,4 +126,52 @@ test("emote avatar selects tool/read/write states from activity text", () => {
 
 test("emote avatar falls back to idle when activity is absent", () => {
   assert.deepEqual(getEmoteAvatarForActivity(undefined), ["(• ◡ •)"]);
+});
+
+test("idle animation keeps the default frame until the scheduled blink", () => {
+  const state = createIdleEmoteAnimationState({ nowMs: 1_000, random: () => 0 });
+
+  const beforeBlink = advanceIdleEmoteAnimation(state, { nowMs: 3_999, random: () => 0.5 });
+  assert.equal(beforeBlink.variant, "default");
+  assert.equal(beforeBlink.nextDelayMs, 1);
+
+  const blink = advanceIdleEmoteAnimation(beforeBlink.state, { nowMs: 4_000, random: () => 0.5 });
+  assert.equal(blink.variant, "blink");
+  assert.equal(blink.nextDelayMs, 150);
+
+  const stillBlinking = advanceIdleEmoteAnimation(blink.state, { nowMs: 4_100, random: () => 0.5 });
+  assert.equal(stillBlinking.variant, "blink");
+  assert.equal(stillBlinking.nextDelayMs, 50);
+});
+
+test("idle animation mirrors pi-emote blink timing and reschedules after returning to default", () => {
+  const state = createIdleEmoteAnimationState({ nowMs: 1_000, random: () => 0 });
+
+  const blinking = advanceIdleEmoteAnimation(state, { nowMs: 4_000, random: () => 0.5 });
+  assert.equal(blinking.variant, "blink");
+
+  const reopened = advanceIdleEmoteAnimation(blinking.state, { nowMs: 4_150, random: () => 0.25 });
+  assert.equal(reopened.variant, "default");
+  assert.equal(reopened.state.nextBlinkAtMs, 7_900);
+  assert.equal(reopened.nextDelayMs, 3_750);
+});
+
+test("idle animation supports pi-emote double blinks without randomizing every render", () => {
+  const state = createIdleEmoteAnimationState({ nowMs: 1_000, random: () => 0 });
+
+  const firstBlink = advanceIdleEmoteAnimation(state, { nowMs: 4_000, random: () => 0.10 });
+  assert.equal(firstBlink.variant, "blink");
+  assert.equal(firstBlink.nextDelayMs, 150);
+
+  const openBetweenBlinks = advanceIdleEmoteAnimation(firstBlink.state, { nowMs: 4_150, random: () => 0.99 });
+  assert.equal(openBetweenBlinks.variant, "default");
+  assert.equal(openBetweenBlinks.nextDelayMs, 100);
+
+  const secondBlink = advanceIdleEmoteAnimation(openBetweenBlinks.state, { nowMs: 4_250, random: () => 0.99 });
+  assert.equal(secondBlink.variant, "blink");
+  assert.equal(secondBlink.nextDelayMs, 150);
+
+  const done = advanceIdleEmoteAnimation(secondBlink.state, { nowMs: 4_400, random: () => 0 });
+  assert.equal(done.variant, "default");
+  assert.equal(done.state.nextBlinkAtMs, 7_400);
 });

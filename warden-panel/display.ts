@@ -19,6 +19,8 @@ export interface WardenDisplayInput {
   emoteMode?: WardenEmoteMode;
   imageCapable?: boolean;
   avatarRenderOptions?: EmoteAvatarRenderOptions;
+  idleEmoteVariant?: string;
+  idlePulseFrameIndex?: number | null;
 }
 
 export interface WardenDisplayLines {
@@ -28,6 +30,29 @@ export interface WardenDisplayLines {
 
 const DEFAULT_AVATAR_WIDTH = 8;
 const ANSI_PATTERN = /\x1b\[[0-9;]*m/g;
+const IDLE_PULSE_GLYPHS = ["", "", "", "", "", ""] as const;
+const IDLE_PULSE_FRAME_MS = 120;
+const IDLE_PULSE_SPIN_MS = [4_000, 12_000] as const;
+const IDLE_PULSE_REST_MS = [10_000, 25_000] as const;
+
+export type IdlePulseAnimationPhase = "spinning" | "resting";
+
+export interface IdlePulseAnimationState {
+  phase: IdlePulseAnimationPhase;
+  phaseEndsAtMs: number;
+  frameIndex: number;
+}
+
+export interface IdlePulseAnimationOptions {
+  nowMs?: number;
+  random?: () => number;
+}
+
+export interface IdlePulseAnimationStep {
+  state: IdlePulseAnimationState;
+  activity: string;
+  nextDelayMs: number;
+}
 
 function present(value: string | undefined): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -57,21 +82,106 @@ export function composeWardenActivity(statusActivity?: string, vibeActivity?: st
   return spinner ? `${spinner} ${vibe}` : vibe;
 }
 
-function avatarRenderOptionsForEmoteMode(input: WardenDisplayInput): EmoteAvatarRenderOptions | undefined {
-  if (input.avatarRenderOptions) return input.avatarRenderOptions;
-  const widthCells = input.avatarWidth ?? DEFAULT_AVATAR_WIDTH;
-  if (input.emoteMode === "ascii") {
+export function renderIdlePulseActivity(frameIndex: number | null | undefined = null): string {
+  if (frameIndex === null || frameIndex === undefined) return "Idle";
+  const integerIndex = Math.trunc(Number.isFinite(frameIndex) ? frameIndex : 0);
+  const normalizedIndex = ((integerIndex % IDLE_PULSE_GLYPHS.length) + IDLE_PULSE_GLYPHS.length) % IDLE_PULSE_GLYPHS.length;
+  return `Idle ${IDLE_PULSE_GLYPHS[normalizedIndex]}`;
+}
+
+function normalizedRandom(random: (() => number) | undefined): number {
+  const value = random?.() ?? 0;
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(Math.max(value, 0), Number.EPSILON + 1) % 1;
+}
+
+function randomInRange(random: (() => number) | undefined, range: readonly [number, number]): number {
+  const [min, max] = range;
+  return min + normalizedRandom(random) * (max - min);
+}
+
+function clampDelayMs(delayMs: number): number {
+  if (!Number.isFinite(delayMs)) return 0;
+  return Math.max(0, Math.ceil(delayMs));
+}
+
+export function createIdlePulseAnimationState(options: IdlePulseAnimationOptions = {}): IdlePulseAnimationState {
+  const nowMs = options.nowMs ?? Date.now();
+  return {
+    phase: "spinning",
+    phaseEndsAtMs: nowMs + randomInRange(options.random, IDLE_PULSE_SPIN_MS),
+    frameIndex: 0,
+  };
+}
+
+export function advanceIdlePulseAnimation(
+  state: IdlePulseAnimationState,
+  options: IdlePulseAnimationOptions = {},
+): IdlePulseAnimationStep {
+  const nowMs = options.nowMs ?? Date.now();
+
+  if (state.phase === "spinning") {
+    if (nowMs >= state.phaseEndsAtMs) {
+      const restMs = randomInRange(options.random, IDLE_PULSE_REST_MS);
+      return {
+        state: {
+          phase: "resting",
+          phaseEndsAtMs: nowMs + restMs,
+          frameIndex: 0,
+        },
+        activity: renderIdlePulseActivity(null),
+        nextDelayMs: clampDelayMs(restMs),
+      };
+    }
+
     return {
-      capabilities: { ascii: true, image: false },
-      preferredRenderer: "ascii",
-      widthCells,
+      state: {
+        ...state,
+        frameIndex: state.frameIndex + 1,
+      },
+      activity: renderIdlePulseActivity(state.frameIndex),
+      nextDelayMs: clampDelayMs(Math.min(IDLE_PULSE_FRAME_MS, state.phaseEndsAtMs - nowMs)),
+    };
+  }
+
+  if (nowMs >= state.phaseEndsAtMs) {
+    const spinMs = randomInRange(options.random, IDLE_PULSE_SPIN_MS);
+    return {
+      state: {
+        phase: "spinning",
+        phaseEndsAtMs: nowMs + spinMs,
+        frameIndex: 1,
+      },
+      activity: renderIdlePulseActivity(0),
+      nextDelayMs: IDLE_PULSE_FRAME_MS,
     };
   }
 
   return {
-    capabilities: { ascii: true, image: input.imageCapable === true },
-    preferredRenderer: "image",
-    widthCells,
+    state,
+    activity: renderIdlePulseActivity(null),
+    nextDelayMs: clampDelayMs(state.phaseEndsAtMs - nowMs),
+  };
+}
+
+function avatarRenderOptionsForEmoteMode(input: WardenDisplayInput): EmoteAvatarRenderOptions | undefined {
+  const widthCells = input.avatarWidth ?? DEFAULT_AVATAR_WIDTH;
+  const baseOptions = input.emoteMode === "ascii"
+    ? {
+      capabilities: { ascii: true, image: false },
+      preferredRenderer: "ascii" as const,
+      widthCells,
+    }
+    : {
+      capabilities: { ascii: true, image: input.imageCapable === true },
+      preferredRenderer: "image" as const,
+      widthCells,
+    };
+
+  return {
+    ...baseOptions,
+    ...input.avatarRenderOptions,
+    variant: input.avatarRenderOptions?.variant ?? input.idleEmoteVariant,
   };
 }
 
@@ -83,9 +193,11 @@ export function renderWardenDisplayLines(input: WardenDisplayInput): WardenDispl
     };
   }
 
+  const explicitActivity = present(input.activity);
+  const composedActivity = composeWardenActivity(input.statusActivity, explicitActivity);
   const statusInput = adaptPowerlineSegmentsToWardenStatus({
     renderedSegments: input.renderedSegments,
-    activity: composeWardenActivity(input.statusActivity, input.activity),
+    activity: explicitActivity ? composedActivity : renderIdlePulseActivity(input.idlePulseFrameIndex),
   });
   const statusRows = renderWardenStatusCard(statusInput);
   const avatarLines = input.avatarLines ?? renderEmoteAvatarForActivity(input.activity, avatarRenderOptionsForEmoteMode(input)).lines;

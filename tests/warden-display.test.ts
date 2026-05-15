@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { composeWardenActivity, renderWardenDisplayLines } from "../warden-panel/display.ts";
+import {
+  advanceIdlePulseAnimation,
+  composeWardenActivity,
+  createIdlePulseAnimationState,
+  renderIdlePulseActivity,
+  renderWardenDisplayLines,
+} from "../warden-panel/display.ts";
 
 test("display seam preserves legacy powerline lines in powerline mode", () => {
   const rendered = renderWardenDisplayLines({
@@ -41,16 +47,58 @@ test("display seam can render warden lines from rendered powerline segments", ()
 
   assert.deepEqual(rendered, {
     topLines: [
-      "(^_^)    │ gpt-5.5 ◈ think:high ◈ ctx 42%",
-      "/| |\\    │ ⟡ No MCP servers or extension status…",
+      "(^_^)    │ Engaging warp drive...",
+      "/| |\\    │ gpt-5.5 ◈ think:high ◈ ctx 42%",
+      "         │ ⟡ No MCP servers or extension status…",
       "         │ main *2",
-      "         │ Engaging warp drive...",
     ],
     secondaryLines: [],
   });
 });
 
-test("display seam keeps four warden status rows even without activity", () => {
+test("idle pulse renders either Idle text or the full requested spin cycle after it", () => {
+  assert.equal(renderIdlePulseActivity(null), "Idle");
+  assert.deepEqual(
+    Array.from({ length: 8 }, (_, index) => renderIdlePulseActivity(index)),
+    [
+      "Idle ",
+      "Idle ",
+      "Idle ",
+      "Idle ",
+      "Idle ",
+      "Idle ",
+      "Idle ",
+      "Idle ",
+    ],
+  );
+});
+
+test("idle pulse animation spins for a randomized window then rests for a randomized window", () => {
+  let state = createIdlePulseAnimationState({ nowMs: 1_000, random: () => 0 });
+  assert.deepEqual(state, { phase: "spinning", phaseEndsAtMs: 5_000, frameIndex: 0 });
+
+  let step = advanceIdlePulseAnimation(state, { nowMs: 1_000, random: () => 0.5 });
+  assert.equal(step.activity, "Idle ");
+  assert.equal(step.nextDelayMs, 120);
+  assert.deepEqual(step.state, { phase: "spinning", phaseEndsAtMs: 5_000, frameIndex: 1 });
+
+  step = advanceIdlePulseAnimation(step.state, { nowMs: 1_120, random: () => 0.5 });
+  assert.equal(step.activity, "Idle ");
+  assert.equal(step.nextDelayMs, 120);
+  assert.deepEqual(step.state, { phase: "spinning", phaseEndsAtMs: 5_000, frameIndex: 2 });
+
+  step = advanceIdlePulseAnimation(step.state, { nowMs: 5_000, random: () => 0 });
+  assert.equal(step.activity, "Idle");
+  assert.equal(step.nextDelayMs, 10_000);
+  assert.deepEqual(step.state, { phase: "resting", phaseEndsAtMs: 15_000, frameIndex: 0 });
+
+  step = advanceIdlePulseAnimation(step.state, { nowMs: 25_000, random: () => 0.5 });
+  assert.equal(step.activity, "Idle ");
+  assert.equal(step.nextDelayMs, 120);
+  assert.deepEqual(step.state, { phase: "spinning", phaseEndsAtMs: 33_000, frameIndex: 1 });
+});
+
+test("display seam keeps four warden status rows and renders idle pulse without activity", () => {
   const rendered = renderWardenDisplayLines({
     mode: "warden",
     width: 80,
@@ -63,12 +111,13 @@ test("display seam keeps four warden status rows even without activity", () => {
       { id: "cost", content: "(sub)", visible: true },
       { id: "extension_statuses", content: "", visible: false },
     ],
+    idlePulseFrameIndex: 3,
   });
 
   assert.deepEqual(rendered.topLines, [
-    "avatar   │ gpt-5.5",
+    "avatar   │ Idle ",
+    "         │ gpt-5.5",
     "         │ ⟡ No MCP servers or extension statuses configured ⟡",
-    "         │ ",
     "         │ ",
   ]);
 });
@@ -88,7 +137,7 @@ test("display seam can move Pi's spinner into the warden activity row", () => {
     activity: "Shaolin Switchblade Sync...",
   });
 
-  assert.equal(rendered.topLines[3], "         │ ⠏ Shaolin Switchblade Sync...");
+  assert.equal(rendered.topLines[0], "avatar   │ ⠏ Shaolin Switchblade Sync...");
 });
 
 test("composeWardenActivity preserves ANSI color on the moved spinner without bleeding into vibe", () => {
@@ -116,7 +165,8 @@ test("display seam requests avatar output through renderer capability seam", () 
     activity: "reading file: README.md",
   });
 
-  assert.equal(rendered.topLines[0], "( ╭ರᴥ•)  │ gpt-5.5");
+  assert.equal(rendered.topLines[0], "( ╭ರᴥ•)  │ reading file: README.md");
+  assert.equal(rendered.topLines[1], "         │ gpt-5.5");
 });
 
 test("display seam maps default emote mode to image with ASCII fallback", () => {
@@ -137,7 +187,8 @@ test("display seam maps default emote mode to image with ASCII fallback", () => 
   const expectedPayload = readFileSync("emotes/pi-emote/default/think/think.png").toString("base64");
   assert.match(rendered.topLines[0], /^\x1b_G/);
   assert.equal(rendered.topLines[0].includes(expectedPayload.slice(0, 512)), true);
-  assert.equal(rendered.topLines[0].includes("\x1b\\         │ gpt-5.5"), true);
+  assert.equal(rendered.topLines[0].includes("\x1b\\         │ thinking hard about approach"), true);
+  assert.equal(rendered.topLines[1], "         │ gpt-5.5");
 });
 
 test("display seam maps ascii emote mode to ASCII even when images are supported", () => {
@@ -155,7 +206,64 @@ test("display seam maps ascii emote mode to ASCII even when images are supported
     activity: "thinking hard about approach",
   });
 
-  assert.equal(rendered.topLines[0], "(• _ •)? │ gpt-5.5");
+  assert.equal(rendered.topLines[0], "(• _ •)? │ thinking hard about approach");
+  assert.equal(rendered.topLines[1], "         │ gpt-5.5");
+});
+
+test("display seam applies idle emote variant without overriding renderer capabilities", () => {
+  const rendered = renderWardenDisplayLines({
+    mode: "warden",
+    emoteMode: "ascii",
+    imageCapable: true,
+    idleEmoteVariant: "blink",
+    width: 40,
+    avatarWidth: 8,
+    legacyTopLines: [],
+    legacySecondaryLines: [],
+    renderedSegments: [
+      { id: "model", content: "gpt-5.5", visible: true },
+    ],
+  });
+
+  assert.equal(rendered.topLines[0], "(- ◡ -)  │ Idle");
+  assert.equal(rendered.topLines[1], "         │ gpt-5.5");
+});
+
+test("display seam suppresses idle status activity even while idle animation is active", () => {
+  const rendered = renderWardenDisplayLines({
+    mode: "warden",
+    emoteMode: "ascii",
+    idleEmoteVariant: "blink",
+    width: 40,
+    avatarWidth: 8,
+    legacyTopLines: [],
+    legacySecondaryLines: [],
+    renderedSegments: [
+      { id: "model", content: "gpt-5.5", visible: true },
+    ],
+  });
+
+  assert.equal(rendered.topLines[0], "(- ◡ -)  │ Idle");
+  assert.equal(rendered.topLines[1], "         │ gpt-5.5");
+});
+
+test("display seam keeps explicit activity instead of idle status", () => {
+  const rendered = renderWardenDisplayLines({
+    mode: "warden",
+    emoteMode: "ascii",
+    idleEmoteVariant: "blink",
+    width: 40,
+    avatarWidth: 8,
+    legacyTopLines: [],
+    legacySecondaryLines: [],
+    renderedSegments: [
+      { id: "model", content: "gpt-5.5", visible: true },
+    ],
+    activity: "reading file: README.md",
+  });
+
+  assert.equal(rendered.topLines[0], "( ╭ರᴥ•́) │ reading file: README.md");
+  assert.equal(rendered.topLines[1], "         │ gpt-5.5");
 });
 
 test("display seam defaults to legacy powerline mode", () => {

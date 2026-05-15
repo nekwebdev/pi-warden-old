@@ -36,7 +36,13 @@ import { createRenderScheduler } from "./render-scheduler.ts";
 import { readCoreContextUsage } from "./context-usage.ts";
 import { createTrackedWorkingMessageSetter } from "./warden-panel/activity.ts";
 import { parseWardenDisplayCommand } from "./warden-panel/command.ts";
-import { renderWardenDisplayLines } from "./warden-panel/display.ts";
+import {
+  advanceIdlePulseAnimation,
+  createIdlePulseAnimationState,
+  renderWardenDisplayLines,
+  type IdlePulseAnimationState,
+} from "./warden-panel/display.ts";
+import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, type IdleEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
 import { selectWardenConfigSetting, selectWardenConfigWriteKey } from "./warden-panel/settings.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
 import { emergencyTerminalModeReset, TerminalSplitCompositor } from "./fixed-editor/terminal-split.ts";
@@ -1035,6 +1041,9 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   let layoutDirty = true;
   let forceNextLayoutRecompute = false;
   let lastEditorInputAt = 0;
+  let idleEmoteAnimationState: IdleEmoteAnimationState | null = null;
+  let lastAvatarActivityState: string | null = null;
+  let idlePulseAnimationState: IdlePulseAnimationState | null = null;
 
   const getShellPath = () => process.env.SHELL || "/bin/sh";
   const getShellCwd = () => shellSession?.state.cwd ?? currentCtx?.cwd ?? process.cwd();
@@ -2289,8 +2298,47 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return lines.findLast((line) => visibleWidth(line) > 0);
   }
 
+  function nextIdleEmoteVariant(activity: string | undefined): string | undefined {
+    const activityState = classifyEmoteActivity(activity);
+    if (activityState !== "idle") {
+      idleEmoteAnimationState = null;
+      lastAvatarActivityState = activityState;
+      return undefined;
+    }
+
+    const nowMs = Date.now();
+    if (!idleEmoteAnimationState || lastAvatarActivityState !== "idle") {
+      idleEmoteAnimationState = createIdleEmoteAnimationState({ nowMs, random: Math.random });
+    }
+
+    lastAvatarActivityState = "idle";
+    const step = advanceIdleEmoteAnimation(idleEmoteAnimationState, { nowMs, random: Math.random });
+    idleEmoteAnimationState = step.state;
+    requestStatusRender(step.nextDelayMs);
+    return step.variant;
+  }
+
+  function nextIdlePulseFrameIndex(activity: string | undefined): number | null | undefined {
+    if (config.displayMode !== "warden" || activity?.trim()) {
+      idlePulseAnimationState = null;
+      return undefined;
+    }
+
+    const nowMs = Date.now();
+    if (!idlePulseAnimationState) {
+      idlePulseAnimationState = createIdlePulseAnimationState({ nowMs, random: Math.random });
+    }
+
+    const step = advanceIdlePulseAnimation(idlePulseAnimationState, { nowMs, random: Math.random });
+    idlePulseAnimationState = step.state;
+    requestStatusRender(step.nextDelayMs);
+
+    return step.activity === "Idle" ? null : step.state.frameIndex - 1;
+  }
+
   function renderPowerlineDisplayLines(width: number, theme: Theme, statusActivity?: string): { topLines: string[]; secondaryLines: string[] } {
     const layout = getResponsiveLayout(width, theme);
+    const activity = trackedWorkingMessage.get();
     return renderWardenDisplayLines({
       mode: config.displayMode,
       emoteMode: config.emote,
@@ -2299,8 +2347,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       legacyTopLines: layout.topContent ? [layout.topContent] : [],
       legacySecondaryLines: layout.secondaryContent ? [layout.secondaryContent] : [],
       renderedSegments: layout.renderedSegments,
-      activity: trackedWorkingMessage.get(),
+      activity,
       statusActivity,
+      idleEmoteVariant: config.displayMode === "warden" ? nextIdleEmoteVariant(activity) : undefined,
+      idlePulseFrameIndex: nextIdlePulseFrameIndex(activity),
     });
   }
 
@@ -2311,7 +2361,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   }
 
   function renderPowerlineSecondaryLines(width: number, theme: Theme): string[] {
-    if (!currentCtx) return [];
+    if (!currentCtx || config.displayMode === "warden") return [];
 
     return renderPowerlineDisplayLines(width, theme).secondaryLines;
   }

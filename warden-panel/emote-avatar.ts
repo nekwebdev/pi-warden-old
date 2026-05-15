@@ -33,6 +33,25 @@ export interface AsciiEmoteFrameSelection {
   random?: () => number;
 }
 
+export type IdleEmoteAnimationPhase = "waiting" | "blink" | "betweenDoubleBlink" | "secondBlink" | "finishingDoubleBlink";
+
+export interface IdleEmoteAnimationState {
+  nextBlinkAtMs: number;
+  phase: IdleEmoteAnimationPhase;
+}
+
+export interface IdleEmoteAnimationOptions {
+  nowMs?: number;
+  random?: () => number;
+  blinkIntervalMs?: readonly [number, number];
+}
+
+export interface IdleEmoteAnimationStep {
+  state: IdleEmoteAnimationState;
+  variant: "default" | "blink";
+  nextDelayMs: number;
+}
+
 export type EmoteAvatarRendererKind = "ascii" | "image";
 
 export interface EmoteAvatarRenderCapabilities {
@@ -112,6 +131,11 @@ const TALK_FRAME_WEIGHTS = [
   { variant: "open_wide", weight: 0.20 },
 ] as const;
 
+const DEFAULT_BLINK_INTERVAL_MS = [3000, 6000] as const;
+const BLINK_DURATION_MS = 150;
+const DOUBLE_BLINK_GAP_MS = 100;
+const DOUBLE_BLINK_PROBABILITY = 0.15;
+
 function isFrameList(entry: AsciiEmoteEntry): entry is ReadonlyArray<string> {
   return Array.isArray(entry);
 }
@@ -132,6 +156,138 @@ function normalizedRandom(random: (() => number) | undefined): number {
   const value = random?.() ?? 0;
   if (!Number.isFinite(value)) return 0;
   return Math.min(Math.max(value, 0), Number.EPSILON + 1) % 1;
+}
+
+function randomInRange(random: (() => number) | undefined, range: readonly [number, number]): number {
+  const [min, max] = range;
+  return min + normalizedRandom(random) * (max - min);
+}
+
+function clampDelayMs(delayMs: number): number {
+  if (!Number.isFinite(delayMs)) return 0;
+  return Math.max(0, Math.ceil(delayMs));
+}
+
+export function createIdleEmoteAnimationState(
+  options: IdleEmoteAnimationOptions = {},
+): IdleEmoteAnimationState {
+  const nowMs = options.nowMs ?? Date.now();
+  return {
+    phase: "waiting",
+    nextBlinkAtMs: nowMs + randomInRange(options.random, options.blinkIntervalMs ?? DEFAULT_BLINK_INTERVAL_MS),
+  };
+}
+
+export function advanceIdleEmoteAnimation(
+  state: IdleEmoteAnimationState,
+  options: IdleEmoteAnimationOptions = {},
+): IdleEmoteAnimationStep {
+  const nowMs = options.nowMs ?? Date.now();
+  const blinkIntervalMs = options.blinkIntervalMs ?? DEFAULT_BLINK_INTERVAL_MS;
+
+  if (state.phase === "waiting") {
+    if (nowMs < state.nextBlinkAtMs) {
+      return {
+        state,
+        variant: "default",
+        nextDelayMs: clampDelayMs(state.nextBlinkAtMs - nowMs),
+      };
+    }
+
+    const doubleBlink = normalizedRandom(options.random) < DOUBLE_BLINK_PROBABILITY;
+    return {
+      state: {
+        phase: doubleBlink ? "betweenDoubleBlink" : "blink",
+        nextBlinkAtMs: nowMs + BLINK_DURATION_MS,
+      },
+      variant: "blink",
+      nextDelayMs: BLINK_DURATION_MS,
+    };
+  }
+
+  if (state.phase === "blink") {
+    if (nowMs < state.nextBlinkAtMs) {
+      return {
+        state,
+        variant: "blink",
+        nextDelayMs: clampDelayMs(state.nextBlinkAtMs - nowMs),
+      };
+    }
+
+    const nextDelayMs = randomInRange(options.random, blinkIntervalMs);
+    return {
+      state: {
+        phase: "waiting",
+        nextBlinkAtMs: nowMs + nextDelayMs,
+      },
+      variant: "default",
+      nextDelayMs: clampDelayMs(nextDelayMs),
+    };
+  }
+
+  if (state.phase === "betweenDoubleBlink") {
+    if (nowMs < state.nextBlinkAtMs) {
+      return {
+        state,
+        variant: "blink",
+        nextDelayMs: clampDelayMs(state.nextBlinkAtMs - nowMs),
+      };
+    }
+
+    return {
+      state: {
+        phase: "secondBlink",
+        nextBlinkAtMs: nowMs + DOUBLE_BLINK_GAP_MS,
+      },
+      variant: "default",
+      nextDelayMs: DOUBLE_BLINK_GAP_MS,
+    };
+  }
+
+  if (state.phase === "secondBlink") {
+    if (nowMs < state.nextBlinkAtMs) {
+      return {
+        state,
+        variant: "default",
+        nextDelayMs: clampDelayMs(state.nextBlinkAtMs - nowMs),
+      };
+    }
+
+    return {
+      state: {
+        phase: "finishingDoubleBlink",
+        nextBlinkAtMs: nowMs + BLINK_DURATION_MS,
+      },
+      variant: "blink",
+      nextDelayMs: BLINK_DURATION_MS,
+    };
+  }
+
+  if (state.phase === "finishingDoubleBlink") {
+    if (nowMs < state.nextBlinkAtMs) {
+      return {
+        state,
+        variant: "blink",
+        nextDelayMs: clampDelayMs(state.nextBlinkAtMs - nowMs),
+      };
+    }
+
+    const nextDelayMs = randomInRange(options.random, blinkIntervalMs);
+    return {
+      state: {
+        phase: "waiting",
+        nextBlinkAtMs: nowMs + nextDelayMs,
+      },
+      variant: "default",
+      nextDelayMs: clampDelayMs(nextDelayMs),
+    };
+  }
+
+  return {
+    state: createIdleEmoteAnimationState({ nowMs, random: options.random, blinkIntervalMs }),
+    variant: "default",
+    nextDelayMs: 0,
+  };
 }
 
 function selectWeightedTalkVariant(random: (() => number) | undefined): string {

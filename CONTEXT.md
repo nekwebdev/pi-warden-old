@@ -180,10 +180,10 @@ This slice makes warden mode fully own the fixed status surface instead of rende
 
 The warden status card now always returns four rows:
 
-- Row 1: identity and resource information joined with ` ◈ `.
-- Row 2: extension/MCP status, or `⟡ No MCP servers or extension statuses configured ⟡` when no extension status is present.
-- Row 3: project information in the default order `path ◈ git ◈ shellMode ◈ stash`.
-- Row 4: activity/current work text, kept as a blank row when no activity is present.
+- Row 1: activity/current work text when explicit activity exists, otherwise the idle activity surface.
+- Row 2: identity and resource information joined with ` ◈ `.
+- Row 3: extension/MCP status, or `⟡ No MCP servers or extension statuses configured ⟡` when no extension status is present.
+- Row 4: project information in the default order `path ◈ git ◈ shellMode ◈ stash`.
 
 The old `bashMode` warden text slot was removed because the live shell-state indicator is already represented by `shellMode`. The underlying bash-mode feature remains intact; only the unused warden semantic status field was removed.
 
@@ -193,4 +193,17 @@ The activity seam now composes Pi's spinner/status token with the warden working
 
 Rendered segment colors are preserved end-to-end through `powerline-adapter.ts`; ANSI stripping is limited to visibility/comparison logic. Grouped values and project/status joins now consistently use the big diamond separator ` ◈ ` instead of mixed `·` or `⌁` separators.
 
-The test suite covers the fixed four-row card shape, spinner transfer, colored-spinner no-bleed behavior, ANSI-preserving segment adaptation, extension-status joins, separator normalization, image/avatar fallback behavior, and updated fixed-editor source seams. The current validation gate is `npm test`, with 184 tests passing.
+The test suite covers the fixed four-row card shape, spinner transfer, colored-spinner no-bleed behavior, ANSI-preserving segment adaptation, extension-status joins, separator normalization, image/avatar fallback behavior, and updated fixed-editor source seams. The current validation gate is `npm test`, with 193 tests passing.
+
+### Warden idle animation and activity-first row
+
+This slice moves the warden activity surface to the top semantic row beside the avatar, so live tool/vibe text is the first thing users see while model/session/project status shifts down. Legacy powerline mode still keeps the separate secondary status rows, but warden mode now suppresses those duplicate rows and fully owns the fixed four-line panel.
+
+Idle warden mode now has two coordinated animation seams:
+
+- `advanceIdleEmoteAnimation` and `createIdleEmoteAnimationState` schedule default pi-emote blinks, including occasional double blinks, while returning deterministic variants for tests and future render loops.
+- `advanceIdlePulseAnimation`, `createIdlePulseAnimationState`, and `renderIdlePulseActivity` animate an `Idle` spinner for randomized spin/rest windows, using the render scheduler to request the next frame without inventing explicit work activity.
+
+`createRenderScheduler` now lets earlier animation timers replace slower pending renders while ignoring stale cleared callbacks through a generation guard. This keeps long idle rests from blocking near-term blink or pulse frames and preserves existing render coalescing behavior.
+
+The current slice is covered by focused tests for idle blink timing, double blinks, idle pulse spin/rest behavior, activity-first warden rows, image/ASCII variant selection, and the scheduler replacement path.

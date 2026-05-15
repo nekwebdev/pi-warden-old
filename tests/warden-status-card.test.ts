@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { renderWardenStatusCard } from "../warden-panel/status-card.ts";
 
-test("warden status card groups default values into four fixed semantic rows", () => {
+test("warden status card moves activity to the first fixed semantic row and shifts status rows down", () => {
   const rows = renderWardenStatusCard({
     segments: {
       model: "gpt-5.5",
@@ -23,10 +23,10 @@ test("warden status card groups default values into four fixed semantic rows", (
   });
 
   assert.deepEqual(rows, [
+    "Engaging warp drive...",
     "gpt-5.5 ◈ openai-codex ◈ think:high ◈ auto-compact:on ◈ ctx 42% ◈ ↑1.2k ↓800 ◈ $0.018",
     "🪃 auto",
     "pi-warden ◈ main *2 ?1 ◈ zsh·idle·pi-warden ◈ stash",
-    "Engaging warp drive...",
   ]);
 });
 
@@ -39,10 +39,10 @@ test("warden status card renders extension placeholder and keeps blank activity 
   });
 
   assert.deepEqual(rows, [
+    "",
     "gpt-5.5",
     "⟡ No MCP servers or extension statuses configured ⟡",
     "main",
-    "",
   ]);
 });
 
@@ -60,9 +60,9 @@ test("warden status card renders custom items in their requested semantic row", 
   });
 
   assert.deepEqual(rows, [
+    "",
     "gpt-5.5 ◈ Claude-style ◈ ctx 42% ◈ sub",
     "⟡ No MCP servers or extension statuses configured ⟡",
     "review",
-    "",
   ]);
 });
