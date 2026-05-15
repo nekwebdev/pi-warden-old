@@ -95,9 +95,39 @@ Run `/powerline default` to switch back to the default preset.
 
 ### pi-emote avatar attribution
 
-pi-warden vendors selected avatar assets from [pi-emote](https://github.com/cgxeiji/pi-emote): the default PNG emote set and ASCII fallback frames. The vendored files live under `emotes/pi-emote/` and keep pi-emote's MIT license at `emotes/pi-emote/LICENSE`.
+pi-warden vendors selected avatar assets from [pi-emote](https://github.com/cgxeiji/pi-emote): the default PNG emote set and ASCII fallback frames. The vendored files live under `emotes/pi-emote/` and keep the pi-emote MIT license at `emotes/pi-emote/LICENSE`.
 
-Current warden rendering uses the ASCII fallback frames. Image protocol rendering and animated frame transitions are planned overlay work, but the avatar assets and attribution are already included.
+The warden avatar runtime is a small pi-warden-owned adapter over those vendored assets. It supports ASCII fallback rendering by default, optional Kitty image-protocol output when image capability is injected, and safe ASCII fallback when image output is unsupported.
+
+Supported avatar states:
+
+| State | Activity mapping | ASCII | Image assets | Notes |
+|-------|------------------|-------|--------------|-------|
+| `hi` | greeting, hello, hey | Implemented | Implemented | Greeting state. |
+| `idle` | missing or ambiguous activity | Implemented | Implemented | Supports `default` and `blink`. |
+| `think` | thinking, reasoning | Implemented | Implemented | Supports `default` and `hard`. |
+| `talk` | answering, replying, conversation | Implemented | Implemented | Weighted mouth frames. |
+| `read` | reading | Implemented | Implemented | Deterministic frame cycling. |
+| `write` | writing, editing | Implemented | Implemented | Deterministic frame cycling. |
+| `tool` | tool, terminal, bash, command | Implemented | Implemented | Deterministic frame cycling. |
+| `failure` | failed, error, exception, crash, broken | Implemented | Implemented | Error/transient state. |
+| `compact` | compacting, context | Implemented | Implemented | Context/compact state. |
+
+### pi-emote avatar parity matrix
+
+| Capability | Status | Notes |
+|------------|--------|-------|
+| Vendored ASCII fallback states | Implemented | All states from `emotes/pi-emote/ascii/fallback.yaml` are represented. |
+| Activity-to-state mapping | Implemented | Pure classifier maps warden activity text to explicit emote states. |
+| Named variants | Implemented | `idle.blink`, `think.hard`, and talk mouth variants are selectable through injected options. |
+| Multi-frame cycling | Implemented | List-backed states cycle deterministically through injected `sequenceIndex`. |
+| Weighted talk mouth selection | Implemented | Injected `random` source gives deterministic boundary-tested selection. |
+| Renderer capability seam | Implemented | Callers inject capabilities; unsupported image output falls back to ASCII. |
+| Kitty image-protocol line rendering | Implemented | Isolated in `warden-panel/emote-image-renderer.ts`. |
+| Default runtime behavior | Fallback-only | Normal warden layout still receives safe text lines unless image capability is explicitly requested by a caller. |
+| Terminal capability auto-detection | Deferred | Image support is injected/tested; no real terminal probing yet. |
+| Animated timing loops | Deferred | Frame selection is deterministic and caller-driven; no long-lived avatar animation loop yet. |
+| Byte-for-byte pi-emote internals | Deferred | pi-warden intentionally keeps a thin adapter rather than importing unstable pi-emote internals. |
 
 ### Custom items from extension statuses
 

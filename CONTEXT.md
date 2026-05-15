@@ -123,3 +123,45 @@ This satisfies the ADR direction that new `warden` command surfaces can become t
 The next slice completes the compatibility-first config rename. Startup and per-session settings parsing now prefer `warden` settings and fall back to `powerline` compatibility settings when `warden` is absent.
 
 Command persistence writes to an existing `warden` key first, preserves an existing `powerline` key for compatibility-only installs, and creates `warden` for new config files. This lets the preferred pi-warden config surface exist without breaking old pi-powerline-footer settings.
+
+### ADR 0002 slice 1: data-backed ASCII emote catalogue
+
+The first ADR 0002 slice keeps avatar behavior in `warden-panel/emote-avatar.ts` but replaces the narrow hardcoded runtime subset with an exported `AsciiEmoteCatalogue` covering every vendored state in `emotes/pi-emote/ascii/fallback.yaml`: `hi`, `idle`, `think`, `talk`, `read`, `write`, `tool`, `failure`, and `compact`.
+
+Existing callers still receive the same default frames for idle/read/write/tool/think. Unknown or missing activities still fall back to idle. The new catalogue export gives later slices a small warden-owned data seam without importing pi-emote internals or widening upstream integration points.
+
+### ADR 0002 slice 2: activity-to-emote state mapping
+
+The second ADR 0002 slice separates activity classification from frame rendering with exported pure helper `classifyEmoteActivity(activity)`. It maps reading, writing/editing, tool/terminal/bash/command, thinking/reasoning, failure/error, compact/context, greeting, and conversational activity to explicit emote states.
+
+`getEmoteAvatarForActivity` now calls the classifier internally, so the existing display path keeps its simple helper while later slices can test state selection independently from frame selection. Blank or ambiguous activity still returns `idle`.
+
+### ADR 0002 slice 3: deterministic frame sequencing
+
+The third ADR 0002 slice adds exported `selectAsciiEmoteFrame(state, selection)` as the deterministic frame-selection seam. List-backed states such as `read`, `write`, and `tool` cycle by injected `sequenceIndex` with wraparound and no timers or animation loops.
+
+Named map-backed states can select variants through `variant`, e.g. `idle.blink` and `think.hard`, while missing variants preserve stable default-frame behavior. Existing single-render callers still use `getEmoteAvatarForActivity(activity)` and therefore receive default frames unless a future caller opts into sequencing.
+
+### ADR 0002 slice 4: talk and transient state behavior
+
+The fourth ADR 0002 slice adds deterministic weighted selection for ASCII `talk` mouth frames. `selectAsciiEmoteFrame("talk", { random })` uses injected random values against pi-emote-inspired weights: close `0.15`, open-small `0.30`, open-medium `0.35`, and open-wide `0.20`. Boundary tests pin exact rollover behavior without requiring identical random sequences to pi-emote.
+
+Greeting, failure, compact, and talk states now render through the same `getEmoteAvatarForActivity(activity)` path as idle/read/write/tool/think. Single-render callers still receive the stable talk default unless they explicitly pass a random source to the frame selector.
+
+### ADR 0002 slice 5: renderer capability seam
+
+The fifth ADR 0002 slice adds `renderEmoteAvatarForActivity(activity, options)` as the avatar renderer seam. It returns a renderer-tagged output object with the classified state and concrete ASCII `lines`, while accepting injected render capabilities, preferred renderer, sequence index, variant, and random source. ASCII remains the default and safe fallback even when image rendering is requested, leaving image-backed output isolated for a later slice.
+
+`renderWardenDisplayLines` now requests avatar output through that seam when explicit `avatarLines` are not supplied. The warden layout still receives plain text lines in ASCII mode, preserving the existing layout contract while allowing tests and future callers to inject capability/selection options without probing the real terminal.
+
+### ADR 0002 slice 6: image-backed rendering path
+
+The sixth ADR 0002 slice adds image-backed renderer output behind the existing capability seam. When callers request `preferredRenderer: "image"` and inject `capabilities.image: true`, `renderEmoteAvatarForActivity` selects a vendored `emotes/pi-emote/default/` PNG path using the mirrored image metadata/asset catalogue, preserving deterministic `sequenceIndex`, `variant`, and weighted talk random behavior. Unsupported image capability still returns ASCII output, so terminals without image support do not receive escape sequences.
+
+Terminal-specific output is isolated in `warden-panel/emote-image-renderer.ts` via `renderKittyImageLine(imagePath)`. Image renderer output includes both Kitty protocol `lines` and `fallbackLines`, keeping ASCII fallback data available while avoiding broad changes to fixed-editor or terminal-split code.
+
+### ADR 0002 slice 7: docs and parity matrix
+
+The seventh ADR 0002 slice updates README avatar docs with the supported state table and pi-emote parity matrix. The docs list `hi`, `idle`, `think`, `talk`, `read`, `write`, `tool`, `failure`, and `compact`, including activity mappings plus ASCII/image support status.
+
+The parity matrix marks implemented seams and behavior, fallback-only default runtime behavior, and deferred work such as real terminal auto-detection, timing-loop animation, and byte-for-byte pi-emote internals. Attribution remains explicit: vendored assets come from pi-emote and keep the pi-emote MIT license under `emotes/pi-emote/LICENSE`.

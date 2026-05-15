@@ -49,6 +49,27 @@ test("display seam can render warden lines from rendered powerline segments", ()
   });
 });
 
+test("display seam requests avatar output through renderer capability seam", () => {
+  const rendered = renderWardenDisplayLines({
+    mode: "warden",
+    width: 40,
+    avatarWidth: 8,
+    avatarRenderOptions: {
+      capabilities: { ascii: true, image: false },
+      preferredRenderer: "image",
+      sequenceIndex: 1,
+    },
+    legacyTopLines: [],
+    legacySecondaryLines: [],
+    renderedSegments: [
+      { id: "model", content: "gpt-5.5", visible: true },
+    ],
+    activity: "reading file: README.md",
+  });
+
+  assert.equal(rendered.topLines[0], "( ╭ರᴥ•)  │ gpt-5.5");
+});
+
 test("display seam defaults to legacy powerline mode", () => {
   const rendered = renderWardenDisplayLines({
     width: 80,

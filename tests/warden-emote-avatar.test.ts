@@ -1,9 +1,109 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getDefaultEmoteAvatarLines, getEmoteAvatarForActivity } from "../warden-panel/emote-avatar.ts";
+import { readFileSync } from "node:fs";
+import { classifyEmoteActivity, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, renderEmoteAvatarForActivity, selectAsciiEmoteFrame } from "../warden-panel/emote-avatar.ts";
+import { renderKittyImageLine } from "../warden-panel/emote-image-renderer.ts";
+
+function vendoredFallbackStates(): string[] {
+  return readFileSync("emotes/pi-emote/ascii/fallback.yaml", "utf8")
+    .split("\n")
+    .filter((line) => /^[a-z][a-z_]*:/.test(line))
+    .map((line) => line.split(":", 1)[0] ?? "");
+}
+
+test("ASCII emote catalogue covers every vendored fallback state", () => {
+  const catalogue = getAsciiEmoteCatalogue();
+  assert.deepEqual(Object.keys(catalogue).sort(), vendoredFallbackStates().sort());
+});
 
 test("default emote avatar uses vendored pi-emote idle fallback", () => {
   assert.deepEqual(getDefaultEmoteAvatarLines(), ["(• ◡ •)"]);
+});
+
+test("activity classifier maps warden activities to explicit emote states", () => {
+  assert.equal(classifyEmoteActivity("reading file: README.md"), "read");
+  assert.equal(classifyEmoteActivity("writing file: index.ts"), "write");
+  assert.equal(classifyEmoteActivity("using terminal tool"), "tool");
+  assert.equal(classifyEmoteActivity("thinking hard about approach"), "think");
+  assert.equal(classifyEmoteActivity("error: command failed"), "failure");
+  assert.equal(classifyEmoteActivity("context compacting soon"), "compact");
+  assert.equal(classifyEmoteActivity("hi there"), "hi");
+  assert.equal(classifyEmoteActivity("answering user message"), "talk");
+});
+
+test("activity classifier falls back to idle for absent or ambiguous activity", () => {
+  assert.equal(classifyEmoteActivity(undefined), "idle");
+  assert.equal(classifyEmoteActivity(""), "idle");
+  assert.equal(classifyEmoteActivity("   "), "idle");
+  assert.equal(classifyEmoteActivity("working"), "idle");
+});
+
+test("frame selector cycles list-based states from injected sequence index", () => {
+  assert.equal(selectAsciiEmoteFrame("read", { sequenceIndex: 0 }), "( ╭ರᴥ•́)");
+  assert.equal(selectAsciiEmoteFrame("read", { sequenceIndex: 1 }), "( ╭ರᴥ•)");
+  assert.equal(selectAsciiEmoteFrame("read", { sequenceIndex: 2 }), "( ╭ರᴥ•́)");
+  assert.equal(selectAsciiEmoteFrame("tool", { sequenceIndex: 3 }), "( • ω•)m");
+});
+
+test("frame selector supports named variants without losing default behavior", () => {
+  assert.equal(selectAsciiEmoteFrame("idle"), "(• ◡ •)");
+  assert.equal(selectAsciiEmoteFrame("idle", { variant: "blink" }), "(- ◡ -)");
+  assert.equal(selectAsciiEmoteFrame("think", { variant: "hard" }), "(-᷅ _ -᷄)๑");
+  assert.equal(selectAsciiEmoteFrame("think", { variant: "missing" }), "(• _ •)?");
+});
+
+test("frame selector supports deterministic weighted talk mouth boundaries", () => {
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0 }), "(• _ •)");
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.149999 }), "(• _ •)");
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.15 }), "(• . •)");
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.449999 }), "(• . •)");
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.45 }), "(• o •)");
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.799999 }), "(• o •)");
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.8 }), "(• O •)");
+  assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.999999 }), "(• O •)");
+});
+
+test("avatar renderer seam returns ASCII output with injected selection", () => {
+  assert.deepEqual(renderEmoteAvatarForActivity("reading file: README.md", {
+    capabilities: { ascii: true, image: false },
+    sequenceIndex: 1,
+  }), {
+    kind: "ascii",
+    state: "read",
+    lines: ["( ╭ರᴥ•)"],
+  });
+});
+
+test("avatar renderer seam falls back to ASCII when image is unsupported", () => {
+  assert.deepEqual(renderEmoteAvatarForActivity("error: command failed", {
+    capabilities: { ascii: true, image: false },
+    preferredRenderer: "image",
+  }), {
+    kind: "ascii",
+    state: "failure",
+    lines: ["( ° Д°)#"],
+  });
+});
+
+test("avatar renderer selects vendored image metadata when image is supported", () => {
+  const rendered = renderEmoteAvatarForActivity("thinking hard about approach", {
+    capabilities: { ascii: true, image: true },
+    preferredRenderer: "image",
+    variant: "hard",
+  });
+
+  assert.equal(rendered.kind, "image");
+  assert.equal(rendered.state, "think");
+  assert.equal(rendered.imagePath, "emotes/pi-emote/default/think/think_hard.png");
+  assert.deepEqual(rendered.fallbackLines, ["(-᷅ _ -᷄)๑"]);
+  assert.deepEqual(rendered.lines, [renderKittyImageLine("emotes/pi-emote/default/think/think_hard.png")]);
+});
+
+test("emote avatar renders greeting failure compact and talk through the same activity path", () => {
+  assert.deepEqual(getEmoteAvatarForActivity("hello there"), ["(^ ◡ ^)/"]);
+  assert.deepEqual(getEmoteAvatarForActivity("error: command failed"), ["( ° Д°)#"]);
+  assert.deepEqual(getEmoteAvatarForActivity("context compacting soon"), ["(-᷅ _ -᷄;)"]);
+  assert.deepEqual(getEmoteAvatarForActivity("answering user message"), ["(• _ •)"]);
 });
 
 test("emote avatar selects tool/read/write states from activity text", () => {
