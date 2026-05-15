@@ -71,7 +71,7 @@ let config: PowerlineConfig = {
   customItems: [],
   mouseScroll: true,
   fixedEditor: true,
-  displayMode: "powerline",
+  displayMode: "warden",
 };
 
 const CUSTOM_COMPACTION_STATUS_KEY = "compact-policy";

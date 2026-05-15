@@ -5,9 +5,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function normalizeWardenDisplayMode(value: unknown): WardenDisplayMode {
-  if (typeof value !== "string") return "powerline";
+  if (typeof value !== "string") return "warden";
   const normalized = value.trim().toLowerCase();
-  return normalized === "warden" || normalized === "powerline" ? normalized : "powerline";
+  return normalized === "warden" || normalized === "powerline" ? normalized : "warden";
 }
 
 export function nextWardenDisplayModeSetting(

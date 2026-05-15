@@ -99,3 +99,9 @@ This keeps the compatibility-first command namespace rather than introducing a s
 The next slice tracks Pi's working-message setter so warden mode can use the same generated working-vibes/current-activity text as the final semantic status row. The helper stores the latest non-blank working message, clears it when Pi resets the working message, and forwards all calls to the original UI setter.
 
 `renderWardenDisplayLines` now receives this tracked activity from the fixed editor render seam. Legacy powerline mode ignores it, while warden mode displays it through the existing status-card activity row.
+
+### Default warden mode
+
+The next slice aligns implementation with ADR 0001 by making `warden` the default parsed/display mode for pi-warden installs. Missing or invalid `powerline.displayMode` values now normalize to `warden`, while explicit `"powerline"` remains the fallback/compatibility opt-in.
+
+The lower-level display seam still defaults to legacy powerline when called without a mode, preserving a safe internal fallback for tests and direct consumers.

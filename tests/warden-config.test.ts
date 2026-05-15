@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { nextWardenDisplayModeSetting, normalizeWardenDisplayMode } from "../warden-panel/config.ts";
 
-test("normalizeWardenDisplayMode defaults to powerline", () => {
-  assert.equal(normalizeWardenDisplayMode(undefined), "powerline");
+test("normalizeWardenDisplayMode defaults to warden for pi-warden config", () => {
+  assert.equal(normalizeWardenDisplayMode(undefined), "warden");
 });
 
 test("normalizeWardenDisplayMode accepts warden and powerline", () => {
@@ -16,8 +16,8 @@ test("normalizeWardenDisplayMode trims and lowercases strings", () => {
 });
 
 test("normalizeWardenDisplayMode rejects invalid values", () => {
-  assert.equal(normalizeWardenDisplayMode("bad"), "powerline");
-  assert.equal(normalizeWardenDisplayMode(42), "powerline");
+  assert.equal(normalizeWardenDisplayMode("bad"), "warden");
+  assert.equal(normalizeWardenDisplayMode(42), "warden");
 });
 
 test("nextWardenDisplayModeSetting preserves object settings", () => {
