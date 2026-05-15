@@ -105,3 +105,9 @@ The next slice tracks Pi's working-message setter so warden mode can use the sam
 The next slice aligns implementation with ADR 0001 by making `warden` the default parsed/display mode for pi-warden installs. Missing or invalid `powerline.displayMode` values now normalize to `warden`, while explicit `"powerline"` remains the fallback/compatibility opt-in.
 
 The lower-level display seam still defaults to legacy powerline when called without a mode, preserving a safe internal fallback for tests and direct consumers.
+
+### pi-emote avatar vendor baseline
+
+The next slice vendors the pi-emote MIT license, default PNG emote set, and ASCII fallback assets under `emotes/pi-emote/`. The default warden avatar now uses pi-emote-derived ASCII idle/read/write/tool/think frames instead of the earlier placeholder glyph.
+
+This is still the text/ASCII baseline. Terminal image protocol rendering and animated frame transitions remain future work, but the repository now carries the pi-emote avatar assets and attribution required by ADR 0001.

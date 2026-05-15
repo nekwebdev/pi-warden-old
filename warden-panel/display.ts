@@ -1,4 +1,5 @@
 import { adaptPowerlineSegmentsToWardenStatus, type RenderedPowerlineSegment } from "./powerline-adapter.ts";
+import { getEmoteAvatarForActivity } from "./emote-avatar.ts";
 import { renderWardenPanelLayout } from "./layout.ts";
 import { renderWardenStatusCard } from "./status-card.ts";
 
@@ -20,7 +21,6 @@ export interface WardenDisplayLines {
   secondaryLines: string[];
 }
 
-const DEFAULT_AVATAR_LINES = ["◉_◉", "/| |\\"];
 const DEFAULT_AVATAR_WIDTH = 8;
 
 export function renderWardenDisplayLines(input: WardenDisplayInput): WardenDisplayLines {
@@ -39,7 +39,7 @@ export function renderWardenDisplayLines(input: WardenDisplayInput): WardenDispl
   const topLines = renderWardenPanelLayout({
     width: input.width,
     avatarWidth: input.avatarWidth ?? DEFAULT_AVATAR_WIDTH,
-    avatarLines: input.avatarLines ?? DEFAULT_AVATAR_LINES,
+    avatarLines: input.avatarLines ?? getEmoteAvatarForActivity(input.activity),
     statusRows,
   });
 
