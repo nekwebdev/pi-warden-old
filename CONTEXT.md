@@ -217,3 +217,15 @@ The next idle-image slice extends the idle blink sequence while preserving stric
 The `/warden emote` command surface should include the `blue` profile in addition to `default` and `ascii`. `default` remains the preferred image-capable profile with ASCII fallback, `ascii` keeps forcing the text fallback, and `blue` selects the copied old default PNG profile for users who want the previous two-image visual behavior.
 
 The current slice is covered by focused tests for idle blink timing, double blinks, idle pulse spin/rest behavior, activity-first warden rows, image/ASCII variant selection, and the scheduler replacement path.
+
+### Post-welcome greeting emote
+
+The `post-welcome greeting emote` is a one-shot Hi avatar transition that should run only after the startup welcome UI was actually shown and then dismissed. It must not run while the welcome overlay/header is still visible, and it must not replay on later dismiss paths such as `agent_start` or `tool_call` auto-dismiss after the user is already working.
+
+The implementation now has a small pure lifecycle seam in `warden-panel/post-welcome-greeting.ts`: `createPostWelcomeGreetingState`, `markWelcomeGreetingShown`, `startPostWelcomeGreetingOnDismiss`, and `advancePostWelcomeGreeting`. The state resets per session, records whether the startup welcome overlay actually mounted, starts the `hi` activity only after that shown overlay is dismissed, holds it for 2000ms, and then returns to idle. Dismissals before the overlay mounts mark a guard state instead of playing Hi later.
+
+The integration bridge keeps the Hi surface out of the welcome overlay itself by triggering the greeting after the overlay calls `done()`. It passes explicit dismiss reasons so user/timeout welcome-close paths can start the one-shot greeting, while `agent_start`, `tool_call`, and non-startup session dismiss paths do not replay it after the user is already working. The active greeting activity temporarily takes precedence over tracked working-vibes text in the warden render path.
+
+Upstream pi-emote treats Hi as a held random frame, not a deterministic two-frame animation: on `session_start`, it schedules `animator.transitionTo("hi")` after 500ms; `enterHi()` calls `renderer.showRandomFrame("hi")`; the renderer randomly picks one file from the `hi/` directory, such as `hi1.png` or `hi2.png`; then `holdDuration.hi` (default 2000ms) returns the avatar to idle. pi-warden currently implements the same held-state shape with deterministic lifecycle tests; the existing avatar renderer still selects its normal default Hi frame unless a future image/random-frame selector opts in.
+
+This slice is covered by `tests/post-welcome-greeting.test.ts`, including pre-mount dismissal suppression, shown-overlay dismissal starting Hi, 2000ms expiry back to idle, one-shot replay prevention, and `agent_start`/`tool_call` auto-dismiss ignore behavior.

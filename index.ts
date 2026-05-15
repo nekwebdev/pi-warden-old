@@ -45,6 +45,7 @@ import {
   type IdlePulseAnimationState,
 } from "./warden-panel/display.ts";
 import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, imageEmoteProfileHasIdleMidFrame, type IdleEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
+import { advancePostWelcomeGreeting, createPostWelcomeGreetingState, markWelcomeGreetingShown, startPostWelcomeGreetingOnDismiss, type PostWelcomeGreetingDismissReason, type PostWelcomeGreetingState } from "./warden-panel/post-welcome-greeting.ts";
 import { selectWardenConfigSetting, selectWardenConfigWriteKey } from "./warden-panel/settings.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
 import { emergencyTerminalModeReset, TerminalSplitCompositor } from "./fixed-editor/terminal-split.ts";
@@ -1122,9 +1123,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   let fixedWidgetContainerAbove: any = null;
   let fixedWidgetContainerBelow: any = null;
   let stashShortcutInputUnsubscribe: (() => void) | null = null;
-  let dismissWelcomeOverlay: (() => void) | null = null;
+  let dismissWelcomeOverlay: ((reason?: PostWelcomeGreetingDismissReason) => void) | null = null;
   let welcomeHeaderActive = false;
   let welcomeOverlayShouldDismiss = false;
+  let postWelcomeGreetingState: PostWelcomeGreetingState = createPostWelcomeGreetingState();
   let lastUserPrompt = "";
   let showLastPrompt = true;
   let stashedEditorText: string | null = null;
@@ -1367,6 +1369,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     isStreaming = false;
     liveAssistantUsage = null;
     stashedEditorText = null;
+    postWelcomeGreetingState = createPostWelcomeGreetingState();
 
     const settings = readSettings(ctx.cwd);
     bashModeSettings = parseBashModeSettings(settings);
@@ -1402,7 +1405,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           setupWelcomeOverlay(ctx);
         }
       } else {
-        dismissWelcome(ctx);
+        dismissWelcome(ctx, "session");
       }
     }
 
@@ -1414,6 +1417,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     dismissWelcomeOverlay = null;
     welcomeHeaderActive = false;
     welcomeOverlayShouldDismiss = false;
+    postWelcomeGreetingState = createPostWelcomeGreetingState();
     welcomeDismissScheduler.cancel();
     statusRenderScheduler.cancel();
     restoreFooterStatusRepaintHook?.();
@@ -1508,7 +1512,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     isStreaming = true;
     liveAssistantUsage = null;
     onVibeAgentStart();
-    dismissWelcome(ctx);
+    dismissWelcome(ctx, "agent_start");
     currentCtx = ctx;
   });
 
@@ -1543,7 +1547,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
   // Also dismiss on tool calls (agent is working) + refresh vibe if rate limit allows
   pi.on("tool_call", async (event, ctx) => {
-    dismissWelcome(ctx);
+    dismissWelcome(ctx, "tool_call");
     if (ctx.hasUI) {
       // Extract recent agent context from session for richer vibe generation
       const agentContext = getRecentAgentContext(ctx);
@@ -1577,15 +1581,28 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return undefined;
   }
 
-  function dismissWelcome(ctx: any) {
+  function triggerPostWelcomeGreeting(reason: PostWelcomeGreetingDismissReason) {
+    const step = startPostWelcomeGreetingOnDismiss(postWelcomeGreetingState, {
+      nowMs: Date.now(),
+      reason,
+    });
+    postWelcomeGreetingState = step.state;
+    if (step.activity) {
+      requestImmediateStatusRender({ deferDuringTyping: false });
+      requestStatusRender(step.nextDelayMs);
+    }
+  }
+
+  function dismissWelcome(ctx: any, reason: PostWelcomeGreetingDismissReason = "user") {
     welcomeDismissScheduler.cancel();
 
     if (dismissWelcomeOverlay) {
-      dismissWelcomeOverlay();
+      dismissWelcomeOverlay(reason);
       dismissWelcomeOverlay = null;
     } else {
       // The startup overlay mounts after a delay; dismiss it immediately if it appears later.
       welcomeOverlayShouldDismiss = true;
+      triggerPostWelcomeGreeting(reason);
     }
     if (welcomeHeaderActive) {
       welcomeHeaderActive = false;
@@ -2442,9 +2459,18 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return step.activity === "Idle" ? null : step.state.frameIndex - 1;
   }
 
+  function currentPostWelcomeGreetingActivity(): string | undefined {
+    const step = advancePostWelcomeGreeting(postWelcomeGreetingState, { nowMs: Date.now() });
+    postWelcomeGreetingState = step.state;
+    if (step.activity) {
+      requestStatusRender(step.nextDelayMs);
+    }
+    return step.activity;
+  }
+
   function renderPowerlineDisplayLines(width: number, theme: Theme, statusActivity?: string): { topLines: string[]; secondaryLines: string[] } {
     const layout = getResponsiveLayout(width, theme);
-    const activity = trackedWorkingMessage.get();
+    const activity = currentPostWelcomeGreetingActivity() ?? trackedWorkingMessage.get();
     return renderWardenDisplayLines({
       mode: config.displayMode,
       emoteMode: config.emote,
@@ -3055,12 +3081,13 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           let dismissed = false;
           let interval: ReturnType<typeof setInterval> | null = null;
           
-          const dismiss = () => {
+          const dismiss = (reason: PostWelcomeGreetingDismissReason = "user") => {
             if (dismissed) return;
             dismissed = true;
             if (interval) clearInterval(interval);
             dismissWelcomeOverlay = null;
             done();
+            triggerPostWelcomeGreeting(reason);
           };
           
           interval = setInterval(() => {
@@ -3068,10 +3095,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
             countdown--;
             welcome.setCountdown(countdown);
             tui.requestRender();
-            if (countdown <= 0) dismiss();
+            if (countdown <= 0) dismiss("timeout");
           }, 1000);
 
           dismissWelcomeOverlay = dismiss;
+          postWelcomeGreetingState = markWelcomeGreetingShown(postWelcomeGreetingState);
 
           if (welcomeOverlayShouldDismiss) {
             welcomeOverlayShouldDismiss = false;
