@@ -31,7 +31,7 @@ import { getSeparator } from "./separators.ts";
 import { renderSegment } from "./segments.ts";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch } from "./git-status.ts";
 import { ansi, getFgAnsiCode } from "./colors.ts";
-import { WelcomeComponent, WelcomeHeader, discoverLoadedCounts, getRecentSessions } from "./welcome.ts";
+import { WelcomeComponent, WelcomeHeader, discoverLoadedCounts, extractLoadedCountsFromResourceHost, getRecentSessions, type LoadedCounts } from "./welcome.ts";
 import { discoverMcpServers, formatMcpServersSection } from "./mcp-startup.ts";
 import { createWelcomeDismissScheduler } from "./welcome-dismiss.ts";
 import { createRenderScheduler } from "./render-scheduler.ts";
@@ -90,6 +90,7 @@ const CUSTOM_COMPACTION_STATUS_KEY = "compact-policy";
 const MCP_STARTUP_PATCH_KEY = Symbol.for("pi-warden.mcp-startup-resource-section");
 const MCP_STARTUP_SEEN_KEY = Symbol.for("pi-warden.mcp-startup-resource-section.seen");
 const MCP_STARTUP_SHOWN_KEY = Symbol.for("pi-warden.mcp-startup-resource-section.shown");
+let latestLoadedResourceCounts: LoadedCounts | null = null;
 let customCompactionEnabled = false;
 
 interface PowerlineShortcuts {
@@ -520,6 +521,7 @@ function installMcpStartupResourceSection(): void {
   prototype.showLoadedResources = function patchedShowLoadedResources(this: Record<PropertyKey, unknown>, options?: unknown) {
     const firstLoadedResourcePass = !this[MCP_STARTUP_SEEN_KEY];
     this[MCP_STARTUP_SEEN_KEY] = true;
+    latestLoadedResourceCounts = extractLoadedCountsFromResourceHost(this) ?? latestLoadedResourceCounts;
     const shouldAppend = firstLoadedResourcePass && shouldAppendMcpStartupResourceSection(this, options);
     const result = originalShowLoadedResources.call(this, options);
     if (shouldAppend) {
@@ -1368,6 +1370,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     lastUserPrompt = "";
     isStreaming = false;
     liveAssistantUsage = null;
+    latestLoadedResourceCounts = null;
     stashedEditorText = null;
     postWelcomeGreetingState = createPostWelcomeGreetingState();
 
@@ -3046,7 +3049,6 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   function setupWelcomeOverlay(ctx: any) {
     const modelName = ctx.model?.name || ctx.model?.id || "No model";
     const providerName = ctx.model?.provider || "Unknown";
-    const loadedCounts = discoverLoadedCounts();
     const recentSessions = getRecentSessions(3);
     
     const overlaySessionGeneration = sessionGeneration;
@@ -3067,7 +3069,8 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       if (hasActivity) {
         return;
       }
-      
+      const loadedCounts = latestLoadedResourceCounts ?? discoverLoadedCounts();
+
       ctx.ui.custom(
         (tui: any, _theme: any, _keybindings: any, done: (result: void) => void) => {
           const welcome = new WelcomeComponent(

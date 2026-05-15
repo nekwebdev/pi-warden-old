@@ -17,6 +17,55 @@ export interface LoadedCounts {
   promptTemplates: number;
 }
 
+function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function callObjectMethod(target: unknown, methodName: string): unknown {
+  if (!isRecord(target)) return undefined;
+  const method = target[methodName];
+  if (typeof method !== "function") return undefined;
+
+  try {
+    return method.call(target);
+  } catch (error) {
+    logDiscoveryError(`Failed to read loaded resource method ${methodName}`, error);
+    return undefined;
+  }
+}
+
+function getArrayLength(value: unknown, propertyName?: string): number | null {
+  const candidate = propertyName && isRecord(value) ? value[propertyName] : value;
+  return Array.isArray(candidate) ? candidate.length : null;
+}
+
+/**
+ * Extract the same loaded-resource counts Pi's startup renderer uses when a
+ * live InteractiveMode/session shape is available.
+ */
+export function extractLoadedCountsFromResourceHost(host: unknown): LoadedCounts | null {
+  const session = isRecord(host) && isRecord(host.session) ? host.session : null;
+  const resourceLoader = session && isRecord(session.resourceLoader) ? session.resourceLoader : null;
+  if (!resourceLoader) return null;
+
+  const contextFiles = getArrayLength(callObjectMethod(resourceLoader, "getAgentsFiles"), "agentsFiles");
+  const extensions = getArrayLength(callObjectMethod(resourceLoader, "getExtensions"), "extensions");
+  const skills = getArrayLength(callObjectMethod(resourceLoader, "getSkills"), "skills");
+  const promptTemplates = getArrayLength(session.promptTemplates)
+    ?? getArrayLength(callObjectMethod(resourceLoader, "getPrompts"), "prompts");
+
+  if (contextFiles === null && extensions === null && skills === null && promptTemplates === null) {
+    return null;
+  }
+
+  return {
+    contextFiles: contextFiles ?? 0,
+    extensions: extensions ?? 0,
+    skills: skills ?? 0,
+    promptTemplates: promptTemplates ?? 0,
+  };
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Shared rendering utilities
 // ═══════════════════════════════════════════════════════════════════════════
