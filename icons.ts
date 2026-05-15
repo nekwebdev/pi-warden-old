@@ -162,10 +162,14 @@ export function hasNerdFonts(): boolean {
   // Check for Ghostty (survives into tmux via GHOSTTY_RESOURCES_DIR)
   if (process.env.GHOSTTY_RESOURCES_DIR) return true;
   
-  // Check common terminals known to support Nerd Fonts (case-insensitive)
-  const term = (process.env.TERM_PROGRAM || "").toLowerCase();
+  // Check common terminals known to support Nerd Fonts (case-insensitive).
+  // Docker shims such as pi-less-yolo may only forward TERM, not TERM_PROGRAM.
+  const terminalIdentity = [process.env.TERM_PROGRAM, process.env.TERM]
+    .filter((value): value is string => typeof value === "string")
+    .join(" ")
+    .toLowerCase();
   const nerdTerms = ["iterm", "wezterm", "kitty", "ghostty", "alacritty"];
-  return nerdTerms.some(t => term.includes(t));
+  return nerdTerms.some(t => terminalIdentity.includes(t));
 }
 
 export function getIcons(): IconSet {
