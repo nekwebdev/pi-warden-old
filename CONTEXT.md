@@ -174,6 +174,12 @@ The eighth ADR 0002 slice adds the preferred emote renderer command surface. `/w
 
 The image path selected by `renderEmoteAvatarForActivity` now resolves to an absolute package path before emitting Kitty protocol output, so the runtime does not depend on Pi's current working directory. The setting is parsed from the preferred `warden` config key and preserved by the same compatibility-first write-key behavior used for display mode and presets.
 
+### Startup MCP server listing
+
+pi-warden adds a startup-only `[MCP Servers]` loaded-resource-style section when it can discover MCP JSON config loaded by `pi-mcp-adapter`. Discovery mirrors the adapter's standard source order: user-global `~/.config/mcp/mcp.json`, Pi global `$PI_CODING_AGENT_DIR/mcp.json` or `~/.pi/agent/mcp.json`, project `.mcp.json`, then project `.pi/mcp.json`. It reads `mcpServers` keys with `mcp-servers` fallback, merges names across override layers, and skips invalid or empty files.
+
+The section is injected by wrapping Pi's first `InteractiveMode.showLoadedResources` pass at extension load time rather than editing vendored Pi core files. This keeps the overlay rebase-friendly while allowing exact loaded-resource rendering: `[MCP Servers]` uses the active theme's `mdHeading` color and the server list uses `dim`, with only the same spacer that core loaded-resource sections use.
+
 ### Warden fixed four-line status ownership
 
 This slice makes warden mode fully own the fixed status surface instead of rendering Pi's default working/status line above the warden panel. In warden mode, the fixed editor path captures the existing status-container activity text, suppresses the duplicate default status rows, and passes the captured activity into the warden renderer. Legacy powerline mode still renders the existing status container normally.

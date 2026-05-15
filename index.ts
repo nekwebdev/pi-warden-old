@@ -1,11 +1,12 @@
 import {
   copyToClipboard,
+  InteractiveMode,
   type ExtensionAPI,
   type ReadonlyFooterDataProvider,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { getCapabilities, isKeyRelease, matchesKey, type AutocompleteProvider, type SelectItem, SelectList, truncateToWidth, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
+import { getCapabilities, isKeyRelease, matchesKey, type AutocompleteProvider, type SelectItem, SelectList, Spacer, Text, truncateToWidth, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
@@ -31,6 +32,7 @@ import { renderSegment } from "./segments.ts";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch } from "./git-status.ts";
 import { ansi, getFgAnsiCode } from "./colors.ts";
 import { WelcomeComponent, WelcomeHeader, discoverLoadedCounts, getRecentSessions } from "./welcome.ts";
+import { discoverMcpServers, formatMcpServersSection } from "./mcp-startup.ts";
 import { createWelcomeDismissScheduler } from "./welcome-dismiss.ts";
 import { createRenderScheduler } from "./render-scheduler.ts";
 import { readCoreContextUsage } from "./context-usage.ts";
@@ -84,6 +86,9 @@ let config: PowerlineConfig = {
 };
 
 const CUSTOM_COMPACTION_STATUS_KEY = "compact-policy";
+const MCP_STARTUP_PATCH_KEY = Symbol.for("pi-warden.mcp-startup-resource-section");
+const MCP_STARTUP_SEEN_KEY = Symbol.for("pi-warden.mcp-startup-resource-section.seen");
+const MCP_STARTUP_SHOWN_KEY = Symbol.for("pi-warden.mcp-startup-resource-section.shown");
 let customCompactionEnabled = false;
 
 interface PowerlineShortcuts {
@@ -431,6 +436,101 @@ function detectCustomCompactionEnabled(cwd: string): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function getStartupResourceTheme(mode: Record<PropertyKey, unknown>): { fg?: (color: string, text: string) => string } | null {
+  try {
+    const contextFactory = mode.createExtensionUIContext;
+    if (typeof contextFactory !== "function") {
+      return null;
+    }
+
+    const context = contextFactory.call(mode);
+    return isRecord(context) && isRecord(context.theme) ? context.theme : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatMcpStartupResourceSection(mode: Record<PropertyKey, unknown>, serverNames: string[]): string {
+  const startupTheme = getStartupResourceTheme(mode);
+  const color = (colorName: string, fallback: string) => (text: string) => {
+    if (startupTheme?.fg) {
+      return startupTheme.fg(colorName, text);
+    }
+    return `${fallback}${text}${ansi.reset}`;
+  };
+
+  return formatMcpServersSection(serverNames, {
+    header: color("mdHeading", ansi.getFgAnsi(240, 198, 116)),
+    list: color("dim", ansi.getFgAnsi(102, 102, 102)),
+  });
+}
+
+function appendMcpStartupResourceSection(mode: Record<PropertyKey, unknown>): void {
+  if (mode[MCP_STARTUP_SHOWN_KEY]) {
+    return;
+  }
+
+  const sessionManager = mode.sessionManager;
+  const cwd = isRecord(sessionManager) && typeof sessionManager.getCwd === "function"
+    ? sessionManager.getCwd()
+    : process.cwd();
+  const discovered = discoverMcpServers({ cwd });
+  if (!discovered) {
+    return;
+  }
+
+  const chatContainer = mode.chatContainer;
+  if (!isRecord(chatContainer) || typeof chatContainer.addChild !== "function") {
+    return;
+  }
+
+  chatContainer.addChild(new Text(formatMcpStartupResourceSection(mode, discovered.serverNames), 0, 0));
+  chatContainer.addChild(new Spacer(1));
+  mode[MCP_STARTUP_SHOWN_KEY] = true;
+}
+
+function shouldAppendMcpStartupResourceSection(mode: Record<PropertyKey, unknown>, options: unknown): boolean {
+  const resourceOptions = isRecord(options) ? options : {};
+  const modeOptions = isRecord(mode.options) ? mode.options : {};
+  const settingsManager = mode.settingsManager;
+  const force = resourceOptions.force === true;
+  const verbose = modeOptions.verbose === true;
+  const quietStartup = isRecord(settingsManager) && typeof settingsManager.getQuietStartup === "function"
+    ? settingsManager.getQuietStartup() === true
+    : false;
+
+  return force || verbose || !quietStartup;
+}
+
+function installMcpStartupResourceSection(): void {
+  const interactiveMode = InteractiveMode as unknown as { prototype?: Record<PropertyKey, unknown> };
+  const prototype = interactiveMode.prototype;
+  if (!prototype || prototype[MCP_STARTUP_PATCH_KEY]) {
+    return;
+  }
+
+  const originalShowLoadedResources = prototype.showLoadedResources;
+  if (typeof originalShowLoadedResources !== "function") {
+    return;
+  }
+
+  prototype.showLoadedResources = function patchedShowLoadedResources(this: Record<PropertyKey, unknown>, options?: unknown) {
+    const firstLoadedResourcePass = !this[MCP_STARTUP_SEEN_KEY];
+    this[MCP_STARTUP_SEEN_KEY] = true;
+    const shouldAppend = firstLoadedResourcePass && shouldAppendMcpStartupResourceSection(this, options);
+    const result = originalShowLoadedResources.call(this, options);
+    if (shouldAppend) {
+      try {
+        appendMcpStartupResourceSection(this);
+      } catch {
+        // Startup resource display should never break Pi.
+      }
+    }
+    return result;
+  };
+  prototype[MCP_STARTUP_PATCH_KEY] = true;
 }
 
 function getStashHistoryPath(): string {
@@ -998,6 +1098,8 @@ function computeResponsiveLayout(
 // ═══════════════════════════════════════════════════════════════════════════
 
 export default function powerlineFooter(pi: ExtensionAPI) {
+  installMcpStartupResourceSection();
+
   const startupSettings = readSettings();
   config = parsePowerlineConfig(selectWardenConfigSetting(startupSettings), PRESET_NAMES);
   let resolvedShortcuts = resolveShortcutConfig(startupSettings);
