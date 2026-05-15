@@ -34,6 +34,7 @@ import { WelcomeComponent, WelcomeHeader, discoverLoadedCounts, getRecentSession
 import { createWelcomeDismissScheduler } from "./welcome-dismiss.ts";
 import { createRenderScheduler } from "./render-scheduler.ts";
 import { readCoreContextUsage } from "./context-usage.ts";
+import { renderWardenDisplayLines } from "./warden-panel/display.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
 import { emergencyTerminalModeReset, TerminalSplitCompositor } from "./fixed-editor/terminal-split.ts";
 import { getDefaultColors } from "./theme.ts";
@@ -871,6 +872,12 @@ function buildContentFromParts(
   return " " + parts.join(` ${sepAnsi}${sep}${ansi.reset} `) + ansi.reset + " ";
 }
 
+type ResponsiveLayoutResult = {
+  topContent: string;
+  secondaryContent: string;
+  renderedSegments: Array<{ id: StatusLineSegmentId; content: string; visible: boolean }>;
+};
+
 /**
  * Responsive segment layout - fits segments into top bar, overflows to secondary row.
  * When terminal is wide enough, secondary segments move up to top bar.
@@ -880,7 +887,7 @@ function computeResponsiveLayout(
   ctx: SegmentContext,
   presetDef: ReturnType<typeof getPreset>,
   availableWidth: number
-): { topContent: string; secondaryContent: string } {
+): ResponsiveLayoutResult {
   const separatorDef = getSeparator(presetDef.separator);
   const sepWidth = visibleWidth(separatorDef.left) + 2; // separator + spaces around it
   
@@ -891,16 +898,16 @@ function computeResponsiveLayout(
   const allSegmentIds = [...primaryIds, ...secondaryIds];
   
   // Render all segments and get their widths
-  const renderedSegments: { content: string; width: number }[] = [];
+  const renderedSegments: { id: StatusLineSegmentId; content: string; width: number; visible: boolean }[] = [];
   for (const segId of allSegmentIds) {
     const { content, width, visible } = renderSegmentWithWidth(segId, ctx);
     if (visible) {
-      renderedSegments.push({ content, width });
+      renderedSegments.push({ id: segId, content, width, visible });
     }
   }
   
   if (renderedSegments.length === 0) {
-    return { topContent: "", secondaryContent: "" };
+    return { topContent: "", secondaryContent: "", renderedSegments: [] };
   }
   
   // Calculate how many segments fit in top bar
@@ -941,6 +948,7 @@ function computeResponsiveLayout(
   return {
     topContent: buildContentFromParts(topSegments, presetDef),
     secondaryContent: buildContentFromParts(secondarySegments, presetDef),
+    renderedSegments,
   };
 }
 
@@ -986,7 +994,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   
   // Cache for the top and secondary powerline widgets.
   let lastLayoutWidth = 0;
-  let lastLayoutResult: { topContent: string; secondaryContent: string } | null = null;
+  let lastLayoutResult: ResponsiveLayoutResult | null = null;
   let lastLayoutTimestamp = 0;
   let layoutDirty = true;
   let forceNextLayoutRecompute = false;
@@ -2135,7 +2143,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
    * Get cached responsive layout or compute fresh one.
    * The segment context scans session state, so keep it stable across render bursts.
    */
-  function getResponsiveLayout(width: number, theme: Theme): { topContent: string; secondaryContent: string } {
+  function getResponsiveLayout(width: number, theme: Theme): ResponsiveLayoutResult {
     const now = Date.now();
     const cacheTtl = isStreaming ? STREAMING_LAYOUT_CACHE_TTL_MS : LAYOUT_CACHE_TTL_MS;
 
@@ -2182,18 +2190,26 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return notifications;
   }
 
+  function renderPowerlineDisplayLines(width: number, theme: Theme): { topLines: string[]; secondaryLines: string[] } {
+    const layout = getResponsiveLayout(width, theme);
+    return renderWardenDisplayLines({
+      width,
+      legacyTopLines: layout.topContent ? [layout.topContent] : [],
+      legacySecondaryLines: layout.secondaryContent ? [layout.secondaryContent] : [],
+      renderedSegments: layout.renderedSegments,
+    });
+  }
+
   function renderPowerlineTopLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
 
-    const layout = getResponsiveLayout(width, theme);
-    return layout.topContent ? [layout.topContent] : [];
+    return renderPowerlineDisplayLines(width, theme).topLines;
   }
 
   function renderPowerlineSecondaryLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
 
-    const layout = getResponsiveLayout(width, theme);
-    return layout.secondaryContent ? [layout.secondaryContent] : [];
+    return renderPowerlineDisplayLines(width, theme).secondaryLines;
   }
 
   function renderBashTranscriptLines(width: number, theme: Theme): string[] {

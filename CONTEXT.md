@@ -77,3 +77,7 @@ The adapter should strip ANSI styling from rendered powerline text, ignore invis
 The next code slice is a pure layout renderer that combines avatar lines on the left with semantic status-card rows on the right. This slice still does not integrate with Pi's fixed editor UI and does not include terminal image protocol rendering.
 
 The layout renderer should be testable without Pi TUI integration. It should accept avatar text/placeholder lines, status rows, terminal width, and avatar width, then return rows where the avatar occupies the left column and status text occupies the right column with truncation for narrow widths.
+
+### Display-mode seam
+
+The first upstream integration seam routes existing responsive powerline output through a display-mode function. The seam defaults to legacy powerline mode, so current behavior remains unchanged, but the same call path can render warden rows from captured rendered segment outputs when a future config switch enables `warden` mode.
