@@ -1,0 +1,59 @@
+# pi-warden Context
+
+## Glossary
+
+### pi-warden
+
+A Pi agent package derived from `nicobailon/pi-powerline-footer`, renamed and productized as `pi-warden`.
+
+The package keeps the upstream extension's structural features and layout capabilities, including the fixed editor cluster, editor stash, bash mode, welcome UI, working vibes, git/context/thinking status data, shortcuts, and configurable status/layout options.
+
+pi-warden uses a compatibility-first rename. The package identity, repository, README, and preferred extension language should use `pi-warden` / `warden panel`, while existing pi-powerline-footer command and config names remain valid compatibility aliases where practical.
+
+### upstream base
+
+`nicobailon/pi-powerline-footer` is the upstream base. pi-warden should be structured so that changes from this upstream can be rebased or merged regularly with minimal conflict.
+
+pi-warden uses a new repository with `origin` pointing at the pi-warden repo and an `upstream` remote pointing at `https://github.com/nicobailon/pi-powerline-footer.git`. The first real code commit should import pi-powerline-footer as-is, so later pi-warden commits are visibly layered on top of the upstream base.
+
+### warden panel
+
+The warden panel is pi-warden's replacement visual surface for the current powerline/status rows. It adds an avatar-led, pi-emote-inspired status panel while preserving pi-powerline-footer's underlying functions and layout options.
+
+The warden panel integrates into the editor/fixed editor cluster where the current powerline status text is displayed and replaces that visual text surface. It is not a separate floating widget by default.
+
+The original powerline visual style remains available as a compatibility/fallback display mode, but new pi-warden installs default to the warden panel. This gives users and developers a safe fallback when terminal rendering or panel behavior needs comparison against upstream-like visuals.
+
+The default layout places the avatar on the left and text/status content on the right. Existing powerline/status segment data should feed the right-side text/status area rather than remain as colored powerline blocks.
+
+The right-side text/status content maps all original pi-powerline-footer segments into a compact multi-line status card. The default target is 3 to 4 text lines, with the final line reserved for the working-vibes message/activity text.
+
+The default row model is semantic rather than pure powerline wrapping:
+
+- Row 1: identity/capability such as model, provider when available, thinking level, and auto-compact status.
+- Row 2: session/resource status such as context usage, tokens, cost, subscription state, and context-like custom items.
+- Row 3: project/mode status such as git branch/status, stash, bash mode, shell mode, and project/mode custom items.
+- Row 4: working vibes/current activity such as loading, current tool, or themed vibe text.
+
+Existing powerline preset membership and segment availability remain the source of truth. The semantic row renderer decides how selected segments are grouped. A future `preset-wrap` display mode may preserve original segment order more literally if needed.
+
+The panel may reuse selected ideas and code from `cgxeiji/pi-emote`, especially avatar rendering, avatar state transitions, terminal image/ASCII fallback support, and a different textual status display beside or near the avatar.
+
+pi-emote-derived code and assets should be vendored into pi-warden rather than used as a second extension or imported through unstable internals. Vendored avatar code should live in a clearly separated overlay area such as `emote/` or `warden-panel/emote/`, with attribution and MIT license notices preserved.
+
+### footer
+
+"Footer" is a user-facing shorthand inherited from pi-powerline-footer. Internally, pi-warden should treat the new visual surface as the warden panel rather than a simple bottom footer, because the current upstream implementation uses fixed editor/status rows and widgets rather than a conventional rendered footer.
+
+## Design Constraints
+
+- Keep pi-warden rebasing-friendly against `nicobailon/pi-powerline-footer`.
+- Use a thin-overlay strategy over the upstream base.
+- Preserve upstream file names, structure, formatting, and behavior as much as practical.
+- Avoid broad rewrites, mechanical reformatting, or moving upstream code unless there is a strong integration reason.
+- Put pi-warden-specific behavior in small additive modules where possible, for example `warden-panel/`, `emote/`, or `assets/`.
+- Touch upstream files only at narrow integration seams.
+- Prefer tiny hook points or adapter calls over replacing large upstream function bodies.
+- Keep upstream feature behavior intact unless explicitly replaced by the warden panel.
+- Use pi-emote as an inspiration and selective code source for avatar behavior, not as an independent side-by-side extension by default.
+- Keep commits separated so future rebases can distinguish upstream import, package rename, warden panel additions, and avatar integration.
