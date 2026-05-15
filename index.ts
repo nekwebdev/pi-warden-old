@@ -34,6 +34,7 @@ import { WelcomeComponent, WelcomeHeader, discoverLoadedCounts, getRecentSession
 import { createWelcomeDismissScheduler } from "./welcome-dismiss.ts";
 import { createRenderScheduler } from "./render-scheduler.ts";
 import { readCoreContextUsage } from "./context-usage.ts";
+import { createTrackedWorkingMessageSetter } from "./warden-panel/activity.ts";
 import { renderWardenDisplayLines } from "./warden-panel/display.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
 import { emergencyTerminalModeReset, TerminalSplitCompositor } from "./fixed-editor/terminal-split.ts";
@@ -1002,6 +1003,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   let bashTranscript = new BashTranscriptStore(bashModeSettings);
   let bashCompletionEngine = new BashCompletionEngine();
   let shellSession: ManagedShellSession | null = null;
+  let trackedWorkingMessage = createTrackedWorkingMessageSetter(() => {});
   
   // Cache for the top and secondary powerline widgets.
   let lastLayoutWidth = 0;
@@ -1253,6 +1255,9 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     
     // Initialize vibe manager (needs modelRegistry from ctx)
     initVibeManager(ctx);
+    if (ctx.hasUI) {
+      trackedWorkingMessage = createTrackedWorkingMessageSetter(ctx.ui.setWorkingMessage);
+    }
     
     if (enabled && ctx.hasUI) {
       setupCustomEditor(ctx);
@@ -1359,7 +1364,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   pi.on("before_agent_start", async (event, ctx) => {
     lastUserPrompt = event.prompt;
     if (ctx.hasUI) {
-      onVibeBeforeAgentStart(event.prompt, ctx.ui.setWorkingMessage);
+      onVibeBeforeAgentStart(event.prompt, trackedWorkingMessage.set);
     }
   });
 
@@ -1408,7 +1413,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     if (ctx.hasUI) {
       // Extract recent agent context from session for richer vibe generation
       const agentContext = getRecentAgentContext(ctx);
-      onVibeToolCall(event.toolName, event.input, ctx.ui.setWorkingMessage, agentContext);
+      onVibeToolCall(event.toolName, event.input, trackedWorkingMessage.set, agentContext);
     }
   });
   
@@ -1711,7 +1716,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     liveAssistantUsage = null;
     currentCtx = ctx;
     if (ctx.hasUI) {
-      onVibeAgentEnd(ctx.ui.setWorkingMessage); // working-vibes internal state + reset message
+      onVibeAgentEnd(trackedWorkingMessage.set); // working-vibes internal state + reset message
       if (stashedEditorText !== null) {
         if (ctx.ui.getEditorText().trim() === "") {
           ctx.ui.setEditorText(stashedEditorText);
@@ -2225,6 +2230,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       legacyTopLines: layout.topContent ? [layout.topContent] : [],
       legacySecondaryLines: layout.secondaryContent ? [layout.secondaryContent] : [],
       renderedSegments: layout.renderedSegments,
+      activity: trackedWorkingMessage.get(),
     });
   }
 

@@ -93,3 +93,9 @@ This slice intentionally does not add command UX yet. It only lets existing sett
 The next slice wires the existing `/powerline` command surface to the display-mode seam. `/powerline display warden`, `/powerline display powerline`, and the alias form `/powerline display-mode ...` update `config.displayMode`, reset the layout cache, rerender the custom editor surface, and persist `powerline.displayMode` while preserving existing object settings or converting legacy string preset settings into object settings.
 
 This keeps the compatibility-first command namespace rather than introducing a separate `/warden` command yet. A future alias can be added after the panel behavior is stable.
+
+### Warden activity/vibes seam
+
+The next slice tracks Pi's working-message setter so warden mode can use the same generated working-vibes/current-activity text as the final semantic status row. The helper stores the latest non-blank working message, clears it when Pi resets the working message, and forwards all calls to the original UI setter.
+
+`renderWardenDisplayLines` now receives this tracked activity from the fixed editor render seam. Legacy powerline mode ignores it, while warden mode displays it through the existing status-card activity row.
