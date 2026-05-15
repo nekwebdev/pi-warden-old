@@ -81,3 +81,9 @@ The layout renderer should be testable without Pi TUI integration. It should acc
 ### Display-mode seam
 
 The first upstream integration seam routes existing responsive powerline output through a display-mode function. The seam defaults to legacy powerline mode, so current behavior remains unchanged, but the same call path can render warden rows from captured rendered segment outputs when a future config switch enables `warden` mode.
+
+### Warden display config surface
+
+The next slice adds the smallest settings surface for choosing the display renderer. `powerline.displayMode` accepts `"powerline"` or `"warden"`, normalizes whitespace/case, and falls back to `"powerline"` for invalid or missing values.
+
+This slice intentionally does not add command UX yet. It only lets existing settings parsing feed the display-mode seam through `config.displayMode`, preserving legacy powerline as the conservative default while making warden mode manually selectable for targeted testing.

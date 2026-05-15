@@ -70,6 +70,7 @@ let config: PowerlineConfig = {
   customItems: [],
   mouseScroll: true,
   fixedEditor: true,
+  displayMode: "powerline",
 };
 
 const CUSTOM_COMPACTION_STATUS_KEY = "compact-policy";
@@ -2193,6 +2194,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   function renderPowerlineDisplayLines(width: number, theme: Theme): { topLines: string[]; secondaryLines: string[] } {
     const layout = getResponsiveLayout(width, theme);
     return renderWardenDisplayLines({
+      mode: config.displayMode,
       width,
       legacyTopLines: layout.topContent ? [layout.topContent] : [],
       legacySecondaryLines: layout.secondaryContent ? [layout.secondaryContent] : [],
