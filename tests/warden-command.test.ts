@@ -16,3 +16,8 @@ test("parseWardenDisplayCommand rejects unknown args", () => {
   assert.equal(parseWardenDisplayCommand("display bad"), null);
   assert.equal(parseWardenDisplayCommand(""), null);
 });
+
+test("parseWardenDisplayCommand accepts emote renderer mode args", () => {
+  assert.deepEqual(parseWardenDisplayCommand("emote default"), { kind: "emoteMode", emoteMode: "default" });
+  assert.deepEqual(parseWardenDisplayCommand("emote ascii"), { kind: "emoteMode", emoteMode: "ascii" });
+});

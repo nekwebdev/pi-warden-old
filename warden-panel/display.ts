@@ -4,6 +4,7 @@ import { renderWardenPanelLayout } from "./layout.ts";
 import { renderWardenStatusCard } from "./status-card.ts";
 
 export type WardenDisplayMode = "powerline" | "warden";
+export type WardenEmoteMode = "default" | "ascii";
 
 export interface WardenDisplayInput {
   mode?: WardenDisplayMode;
@@ -14,6 +15,8 @@ export interface WardenDisplayInput {
   legacySecondaryLines: string[];
   renderedSegments: RenderedPowerlineSegment[];
   activity?: string;
+  emoteMode?: WardenEmoteMode;
+  imageCapable?: boolean;
   avatarRenderOptions?: EmoteAvatarRenderOptions;
 }
 
@@ -23,6 +26,21 @@ export interface WardenDisplayLines {
 }
 
 const DEFAULT_AVATAR_WIDTH = 8;
+
+function avatarRenderOptionsForEmoteMode(input: WardenDisplayInput): EmoteAvatarRenderOptions | undefined {
+  if (input.avatarRenderOptions) return input.avatarRenderOptions;
+  if (input.emoteMode === "ascii") {
+    return {
+      capabilities: { ascii: true, image: false },
+      preferredRenderer: "ascii",
+    };
+  }
+
+  return {
+    capabilities: { ascii: true, image: input.imageCapable === true },
+    preferredRenderer: "image",
+  };
+}
 
 export function renderWardenDisplayLines(input: WardenDisplayInput): WardenDisplayLines {
   if ((input.mode ?? "powerline") !== "warden") {
@@ -37,7 +55,7 @@ export function renderWardenDisplayLines(input: WardenDisplayInput): WardenDispl
     activity: input.activity,
   });
   const statusRows = renderWardenStatusCard(statusInput);
-  const avatarLines = input.avatarLines ?? renderEmoteAvatarForActivity(input.activity, input.avatarRenderOptions).lines;
+  const avatarLines = input.avatarLines ?? renderEmoteAvatarForActivity(input.activity, avatarRenderOptionsForEmoteMode(input)).lines;
   const topLines = renderWardenPanelLayout({
     width: input.width,
     avatarWidth: input.avatarWidth ?? DEFAULT_AVATAR_WIDTH,

@@ -13,7 +13,7 @@ test("README documents supported warden avatar states", () => {
 test("README includes pi-emote avatar parity matrix", () => {
   assert.match(readme, /### pi-emote avatar parity matrix/);
   assert.match(readme, /Implemented/);
-  assert.match(readme, /Fallback-only/);
-  assert.match(readme, /Deferred/);
+  assert.match(readme, /emote: "default"/);
+  assert.match(readme, /PI_WARDEN_EMOTE_IMAGES=1/);
   assert.match(readme, /pi-emote MIT license/);
 });

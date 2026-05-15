@@ -70,6 +70,42 @@ test("display seam requests avatar output through renderer capability seam", () 
   assert.equal(rendered.topLines[0], "( ╭ರᴥ•)  │ gpt-5.5");
 });
 
+test("display seam maps default emote mode to image with ASCII fallback", () => {
+  const rendered = renderWardenDisplayLines({
+    mode: "warden",
+    emoteMode: "default",
+    imageCapable: true,
+    width: 80,
+    avatarWidth: 8,
+    legacyTopLines: [],
+    legacySecondaryLines: [],
+    renderedSegments: [
+      { id: "model", content: "gpt-5.5", visible: true },
+    ],
+    activity: "thinking hard about approach",
+  });
+
+  assert.match(rendered.topLines[0], /^\x1b_G/);
+});
+
+test("display seam maps ascii emote mode to ASCII even when images are supported", () => {
+  const rendered = renderWardenDisplayLines({
+    mode: "warden",
+    emoteMode: "ascii",
+    imageCapable: true,
+    width: 40,
+    avatarWidth: 8,
+    legacyTopLines: [],
+    legacySecondaryLines: [],
+    renderedSegments: [
+      { id: "model", content: "gpt-5.5", visible: true },
+    ],
+    activity: "thinking hard about approach",
+  });
+
+  assert.equal(rendered.topLines[0], "(• _ •)? │ gpt-5.5");
+});
+
 test("display seam defaults to legacy powerline mode", () => {
   const rendered = renderWardenDisplayLines({
     width: 80,

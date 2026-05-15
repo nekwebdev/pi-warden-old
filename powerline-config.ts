@@ -1,7 +1,7 @@
 import { visibleWidth } from "@earendil-works/pi-tui";
 import type { ColorValue, CustomItemPosition, CustomStatusItem, PresetDef, StatusLinePreset, StatusLineSegmentId } from "./types.ts";
-import type { WardenDisplayMode } from "./warden-panel/display.ts";
-import { nextWardenDisplayModeSetting, normalizeWardenDisplayMode } from "./warden-panel/config.ts";
+import type { WardenDisplayMode, WardenEmoteMode } from "./warden-panel/display.ts";
+import { nextWardenDisplayModeSetting, nextWardenEmoteModeSetting, normalizeWardenDisplayMode, normalizeWardenEmoteMode } from "./warden-panel/config.ts";
 
 export interface PowerlineConfig {
   preset: StatusLinePreset;
@@ -9,6 +9,7 @@ export interface PowerlineConfig {
   mouseScroll: boolean;
   fixedEditor: boolean;
   displayMode: WardenDisplayMode;
+  emote: WardenEmoteMode;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -87,7 +88,7 @@ function normalizeCustomItems(raw: unknown): CustomStatusItem[] {
 }
 
 export function parsePowerlineConfig(value: unknown, presets: readonly StatusLinePreset[]): PowerlineConfig {
-  const defaultConfig: PowerlineConfig = { preset: "default", customItems: [], mouseScroll: true, fixedEditor: true, displayMode: "warden" };
+  const defaultConfig: PowerlineConfig = { preset: "default", customItems: [], mouseScroll: true, fixedEditor: true, displayMode: "warden", emote: "default" };
 
   const directPreset = normalizePreset(value, presets);
   if (directPreset) return { ...defaultConfig, preset: directPreset };
@@ -100,6 +101,7 @@ export function parsePowerlineConfig(value: unknown, presets: readonly StatusLin
     mouseScroll: value.mouseScroll !== false,
     fixedEditor: value.fixedEditor !== false,
     displayMode: normalizeWardenDisplayMode(value.displayMode),
+    emote: normalizeWardenEmoteMode(value.emote),
   };
 }
 
@@ -146,6 +148,14 @@ export function nextPowerlineSettingWithDisplayMode(
   currentPreset: StatusLinePreset,
 ): unknown {
   return nextWardenDisplayModeSetting(existingPowerlineSetting, displayMode, currentPreset);
+}
+
+export function nextPowerlineSettingWithEmoteMode(
+  existingPowerlineSetting: unknown,
+  emote: WardenEmoteMode,
+  currentPreset: StatusLinePreset,
+): unknown {
+  return nextWardenEmoteModeSetting(existingPowerlineSetting, emote, currentPreset);
 }
 
 export function collectHiddenExtensionStatusKeys(customItems: readonly CustomStatusItem[]): Set<string> {

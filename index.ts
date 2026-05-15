@@ -25,7 +25,7 @@ import { ManagedShellSession } from "./bash-mode/shell-session.ts";
 import { matchHistoryEntries, readGlobalShellHistory, readProjectHistory, appendProjectHistory } from "./bash-mode/history.ts";
 import type { BashModeSettings } from "./bash-mode/types.ts";
 import { getPreset, PRESETS } from "./presets.ts";
-import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentsWithCustomItems, nextPowerlineSettingWithDisplayMode, nextPowerlineSettingWithOptions, nextPowerlineSettingWithPreset, parsePowerlineConfig } from "./powerline-config.ts";
+import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentsWithCustomItems, nextPowerlineSettingWithDisplayMode, nextPowerlineSettingWithEmoteMode, nextPowerlineSettingWithOptions, nextPowerlineSettingWithPreset, parsePowerlineConfig } from "./powerline-config.ts";
 import { getSeparator } from "./separators.ts";
 import { renderSegment } from "./segments.ts";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch } from "./git-status.ts";
@@ -74,6 +74,7 @@ let config: PowerlineConfig = {
   mouseScroll: true,
   fixedEditor: true,
   displayMode: "warden",
+  emote: "default",
 };
 
 const CUSTOM_COMPACTION_STATUS_KEY = "compact-policy";
@@ -652,6 +653,16 @@ function writePowerlineDisplayModeSetting(
   ));
 }
 
+function writePowerlineEmoteModeSetting(
+  cwd: string,
+  emote: PowerlineConfig["emote"],
+  currentPreset: StatusLinePreset,
+): boolean {
+  return writePowerlineSetting(cwd, (existingPowerlineSetting) => (
+    nextPowerlineSettingWithEmoteMode(existingPowerlineSetting, emote, currentPreset)
+  ));
+}
+
 const PRESET_NAMES = Object.keys(PRESETS) as StatusLinePreset[];
 
 function isValidPreset(value: unknown): value is StatusLinePreset {
@@ -665,6 +676,19 @@ function normalizePreset(value: unknown): StatusLinePreset | null {
 
   const preset = value.trim().toLowerCase();
   return isValidPreset(preset) ? preset : null;
+}
+
+function terminalSupportsKittyImages(): boolean {
+  const forced = process.env.PI_WARDEN_EMOTE_IMAGES ?? process.env.WARDEN_EMOTE_IMAGES;
+  if (forced === "1" || forced?.toLowerCase() === "true") return true;
+  if (forced === "0" || forced?.toLowerCase() === "false") return false;
+
+  const term = (process.env.TERM ?? "").toLowerCase();
+  const termProgram = (process.env.TERM_PROGRAM ?? "").toLowerCase();
+  return term.includes("kitty")
+    || termProgram.includes("kitty")
+    || termProgram.includes("wezterm")
+    || termProgram.includes("ghostty");
 }
 
 function hasNonWhitespaceText(text: string): boolean {
@@ -1749,6 +1773,20 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     }
   }
 
+  function setEmoteMode(emote: PowerlineConfig["emote"], ctx: any): void {
+    config.emote = emote;
+    resetLayoutCache();
+    if (enabled) {
+      setupCustomEditor(ctx);
+    }
+
+    if (writePowerlineEmoteModeSetting(ctx.cwd, config.emote, config.preset)) {
+      ctx.ui.notify(`Warden emote mode set to: ${config.emote}`, "info");
+    } else {
+      ctx.ui.notify(`Warden emote mode set to: ${config.emote} (not persisted; check settings.json)`, "warning");
+    }
+  }
+
   // Command to toggle/configure
   pi.registerCommand("powerline", {
     description: "Configure powerline status (toggle, preset, display mode)",
@@ -1834,7 +1872,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
       const displayModeAction = parseWardenDisplayCommand(normalizedArgs);
       if (displayModeAction) {
-        setDisplayMode(displayModeAction.displayMode, ctx);
+        if (displayModeAction.kind === "displayMode") {
+          setDisplayMode(displayModeAction.displayMode, ctx);
+        } else {
+          setEmoteMode(displayModeAction.emoteMode, ctx);
+        }
         return;
       }
 
@@ -1861,16 +1903,20 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   });
 
   pi.registerCommand("warden", {
-    description: "Configure pi-warden display mode (warden, powerline)",
+    description: "Configure pi-warden display and emote modes (warden, powerline, emote default|ascii)",
     handler: async (args, ctx) => {
       currentCtx = ctx;
       const action = parseWardenDisplayCommand(args);
       if (action) {
-        setDisplayMode(action.displayMode, ctx);
+        if (action.kind === "displayMode") {
+          setDisplayMode(action.displayMode, ctx);
+        } else {
+          setEmoteMode(action.emoteMode, ctx);
+        }
         return;
       }
 
-      ctx.ui.notify("Usage: /warden warden|powerline", "info");
+      ctx.ui.notify("Usage: /warden warden|powerline|emote default|ascii", "info");
     },
   });
 
@@ -2248,6 +2294,8 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     const layout = getResponsiveLayout(width, theme);
     return renderWardenDisplayLines({
       mode: config.displayMode,
+      emoteMode: config.emote,
+      imageCapable: terminalSupportsKittyImages(),
       width,
       legacyTopLines: layout.topContent ? [layout.topContent] : [],
       legacySecondaryLines: layout.secondaryContent ? [layout.secondaryContent] : [],

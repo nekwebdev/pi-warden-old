@@ -94,9 +94,10 @@ test("avatar renderer selects vendored image metadata when image is supported", 
 
   assert.equal(rendered.kind, "image");
   assert.equal(rendered.state, "think");
-  assert.equal(rendered.imagePath, "emotes/pi-emote/default/think/think_hard.png");
+  assert.equal(rendered.imagePath.startsWith("/"), true);
+  assert.equal(rendered.imagePath.endsWith("/emotes/pi-emote/default/think/think_hard.png"), true);
   assert.deepEqual(rendered.fallbackLines, ["(-᷅ _ -᷄)๑"]);
-  assert.deepEqual(rendered.lines, [renderKittyImageLine("emotes/pi-emote/default/think/think_hard.png")]);
+  assert.deepEqual(rendered.lines, [renderKittyImageLine(rendered.imagePath)]);
 });
 
 test("emote avatar renders greeting failure compact and talk through the same activity path", () => {

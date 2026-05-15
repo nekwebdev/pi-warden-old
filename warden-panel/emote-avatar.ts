@@ -4,6 +4,8 @@
 // License: MIT, Copyright (c) 2026 Eiji Onchi.
 
 import { renderKittyImageLine } from "./emote-image-renderer.ts";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export type AsciiEmoteState =
   | "hi"
@@ -98,6 +100,9 @@ const PI_EMOTE_IMAGE_CATALOGUE: AsciiEmoteCatalogue = {
   failure: ["emotes/pi-emote/default/failure/failure1.png", "emotes/pi-emote/default/failure/failure2.png"],
   compact: "emotes/pi-emote/default/compact/compact1.png",
 } as const;
+
+const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+const PACKAGE_ROOT = resolve(MODULE_DIR, "..");
 
 const TALK_FRAME_WEIGHTS = [
   { variant: "close", weight: 0.15 },
@@ -194,6 +199,10 @@ function selectImageEmotePath(
   return defaultFrameForEntry(entry);
 }
 
+function resolveImageEmotePath(imagePath: string): string {
+  return resolve(PACKAGE_ROOT, imagePath);
+}
+
 export function renderEmoteAvatarForActivity(
   activity: string | undefined,
   options: EmoteAvatarRenderOptions = {},
@@ -201,7 +210,7 @@ export function renderEmoteAvatarForActivity(
   const state = classifyEmoteActivity(activity);
   const fallbackLines = [selectAsciiEmoteFrame(state, options)];
   if (options.preferredRenderer === "image" && options.capabilities?.image === true) {
-    const imagePath = selectImageEmotePath(state, options);
+    const imagePath = resolveImageEmotePath(selectImageEmotePath(state, options));
     return {
       kind: "image",
       state,

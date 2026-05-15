@@ -44,6 +44,16 @@ test("parsePowerlineConfig supports disabling fixed editor", () => {
   assert.equal(config.fixedEditor, false);
 });
 
+test("parsePowerlineConfig supports warden emote mode", () => {
+  const config = parsePowerlineConfig(
+    { preset: "compact", emote: "ascii" },
+    ["default", "compact"],
+  );
+
+  assert.equal(config.preset, "compact");
+  assert.equal(config.emote, "ascii");
+});
+
 test("mergeSegmentsWithCustomItems appends custom segment ids by position", () => {
   const merged = mergeSegmentsWithCustomItems(
     {

@@ -164,4 +164,12 @@ Terminal-specific output is isolated in `warden-panel/emote-image-renderer.ts` v
 
 The seventh ADR 0002 slice updates README avatar docs with the supported state table and pi-emote parity matrix. The docs list `hi`, `idle`, `think`, `talk`, `read`, `write`, `tool`, `failure`, and `compact`, including activity mappings plus ASCII/image support status.
 
-The parity matrix marks implemented seams and behavior, fallback-only default runtime behavior, and deferred work such as real terminal auto-detection, timing-loop animation, and byte-for-byte pi-emote internals. Attribution remains explicit: vendored assets come from pi-emote and keep the pi-emote MIT license under `emotes/pi-emote/LICENSE`.
+The parity matrix marks implemented seams and behavior, fallback-capable default runtime behavior, and deferred work such as timing-loop animation and byte-for-byte pi-emote internals. Attribution remains explicit: vendored assets come from pi-emote and keep the pi-emote MIT license under `emotes/pi-emote/LICENSE`.
+
+### ADR 0002 slice 8: emote mode command and default image fallback
+
+The eighth ADR 0002 slice adds the preferred emote renderer command surface. `/warden emote default` stores `emote: "default"` and `/warden emote ascii` stores `emote: "ascii"`; `/powerline emote default|ascii` remain compatibility aliases through the same parser and persistence path.
+
+`emote: "default"` prefers vendored PNG avatars when Kitty image protocol support is detected, while preserving safe ASCII fallback when image support is absent. `emote: "ascii"` forces ASCII even in image-capable terminals. Terminal support is detected from Kitty/WezTerm/Ghostty terminal identity, and `PI_WARDEN_EMOTE_IMAGES=1|0` can force or disable image output for targeted testing.
+
+The image path selected by `renderEmoteAvatarForActivity` now resolves to an absolute package path before emitting Kitty protocol output, so the runtime does not depend on Pi's current working directory. The setting is parsed from the preferred `warden` config key and preserved by the same compatibility-first write-key behavior used for display mode and presets.
