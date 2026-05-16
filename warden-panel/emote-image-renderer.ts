@@ -1,4 +1,4 @@
-import { allocateImageId, encodeKitty } from "@earendil-works/pi-tui";
+import { allocateImageId, deleteKittyImage, encodeKitty } from "@earendil-works/pi-tui";
 import { readFileSync } from "node:fs";
 
 export interface KittyImageRenderOptions {
@@ -15,10 +15,11 @@ function normalizeCellCount(value: number | undefined): number | undefined {
 
 export function renderKittyImageLine(imagePath: string, options: KittyImageRenderOptions = {}): string {
   const base64Data = readFileSync(imagePath).toString("base64");
-  return encodeKitty(base64Data, {
+  const imageId = options.imageId ?? DEFAULT_KITTY_IMAGE_ID;
+  return deleteKittyImage(imageId) + encodeKitty(base64Data, {
     columns: normalizeCellCount(options.widthCells),
     rows: normalizeCellCount(options.heightCells),
-    imageId: options.imageId ?? DEFAULT_KITTY_IMAGE_ID,
+    imageId,
     moveCursor: false,
   });
 }

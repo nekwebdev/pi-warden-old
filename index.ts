@@ -2737,6 +2737,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     fixedEditorCompositor?.jumpToRootBottom();
   }
 
+  function renderSelfWidgetOutsideFixedEditor(renderLines: () => string[]): string[] {
+    if (fixedEditorCompositor) return [];
+    return renderLines();
+  }
+
   function installPowerlineWidgets(ctx: any) {
     ctx.ui.setWidget("powerline-status", () => ({
       dispose() {},
@@ -2744,7 +2749,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         requestStatusRender();
       },
       render(width: number): string[] {
-        return renderPowerlineStatusLines(width);
+        return renderSelfWidgetOutsideFixedEditor(() => renderPowerlineStatusLines(width));
       },
     }), { placement: "aboveEditor" });
 
@@ -2754,7 +2759,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         resetLayoutCache();
       },
       render(width: number): string[] {
-        return renderPowerlineTopLines(width, theme);
+        return renderSelfWidgetOutsideFixedEditor(() => renderPowerlineTopLines(width, theme));
       },
     }), { placement: "aboveEditor" });
 
@@ -2764,7 +2769,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         resetLayoutCache();
       },
       render(width: number): string[] {
-        return renderPowerlineSecondaryLines(width, theme);
+        return renderSelfWidgetOutsideFixedEditor(() => renderPowerlineSecondaryLines(width, theme));
       },
     }), { placement: "belowEditor" });
 
@@ -2772,7 +2777,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       dispose() {},
       invalidate() {},
       render(width: number): string[] {
-        return renderBashTranscriptLines(width, theme);
+        return renderSelfWidgetOutsideFixedEditor(() => renderBashTranscriptLines(width, theme));
       },
     }), { placement: "belowEditor" });
 
@@ -2780,7 +2785,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       dispose() {},
       invalidate() {},
       render(width: number): string[] {
-        return renderLastPromptLines(width);
+        return renderSelfWidgetOutsideFixedEditor(() => renderLastPromptLines(width));
       },
     }), { placement: "belowEditor" });
   }

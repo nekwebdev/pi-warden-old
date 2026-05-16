@@ -117,12 +117,20 @@ test("idle image profile mid-frame support is driven by emotes metadata", () => 
   assert.equal(imageEmoteProfileHasIdleMidFrame("blue"), false);
 });
 
+test("Kitty image renderer deletes the previous avatar placement before repainting", () => {
+  const imagePath = "emotes/pi-emote/default/think/think_hard.png";
+  const rendered = renderKittyImageLine(imagePath, { widthCells: 8, imageId: 123 });
+
+  assert.ok(rendered.startsWith("\x1b_Ga=d,d=I,i=123,q=2\x1b\\"));
+  assert.ok(rendered.includes("\x1b_Ga=T,f=100,q=2,C=1,c=8,i=123"));
+});
+
 test("Kitty image renderer embeds PNG payload like pi-emote instead of sending a file path", () => {
   const imagePath = "emotes/pi-emote/default/think/think_hard.png";
   const expectedPayload = readFileSync(imagePath).toString("base64");
   const rendered = renderKittyImageLine(imagePath, { widthCells: 8, imageId: 123 });
 
-  assert.match(rendered, /^\x1b_Ga=T,f=100,q=2,C=1,c=8,i=123(?:,m=1)?;/);
+  assert.match(rendered, /\x1b_Ga=T,f=100,q=2,C=1,c=8,i=123(?:,m=1)?;/);
   assert.equal(rendered.includes("t=f"), false);
   assert.equal(rendered.includes(Buffer.from(imagePath, "utf8").toString("base64")), false);
   assert.equal(rendered.includes(expectedPayload.slice(0, 512)), true);

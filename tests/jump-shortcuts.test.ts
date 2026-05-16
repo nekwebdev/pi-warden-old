@@ -160,6 +160,15 @@ test("fixed editor captures Pi status messages with the editor cluster", () => {
   assert.match(source, /fixedStatusContainer = null/);
 });
 
+test("fixed editor suppresses pi-warden self widgets so the compositor does not render duplicate avatars", () => {
+  assert.match(source, /function renderSelfWidgetOutsideFixedEditor\(renderLines: \(\) => string\[\]\): string\[\] \{/);
+  assert.match(source, /if \(fixedEditorCompositor\) return \[\]/);
+  assert.match(source, /return renderSelfWidgetOutsideFixedEditor\(\(\) => renderPowerlineTopLines\(width, theme\)\)/);
+  assert.match(source, /return renderSelfWidgetOutsideFixedEditor\(\(\) => renderPowerlineSecondaryLines\(width, theme\)\)/);
+  assert.match(source, /return renderSelfWidgetOutsideFixedEditor\(\(\) => renderBashTranscriptLines\(width, theme\)\)/);
+  assert.match(source, /return renderSelfWidgetOutsideFixedEditor\(\(\) => renderLastPromptLines\(width\)\)/);
+});
+
 test("shutdown cleanup resets terminal modes even before compositor install", () => {
   assert.match(source, /import \{ emergencyTerminalModeReset, TerminalSplitCompositor \}/);
   assert.match(source, /const hadCompositor = fixedEditorCompositor !== null/);
