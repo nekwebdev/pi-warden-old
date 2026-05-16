@@ -7,9 +7,25 @@ export interface WardenPanelLayoutInput {
 
 const SEPARATOR = "│";
 const MIN_SPLIT_STATUS_WIDTH = 8;
+const ANSI_RESET = "\x1b[0m";
+const ANSI_SGR_PATTERN = /\x1b\[([0-9;]*)m/g;
 
 function visibleWidth(text: string): number {
   return text.replace(/\x1b\[[0-9;]*m/g, "").length;
+}
+
+function hasActiveAnsiStyleAtEnd(text: string): boolean {
+  let active = false;
+  for (const match of text.matchAll(ANSI_SGR_PATTERN)) {
+    const params = match[1] || "0";
+    const codes = params.split(";").filter(Boolean);
+    active = !codes.includes("0");
+  }
+  return active;
+}
+
+function terminateAnsiStyle(text: string): string {
+  return hasActiveAnsiStyleAtEnd(text) ? `${text}${ANSI_RESET}` : text;
 }
 
 function truncateToWidth(text: string, width: number): string {
@@ -37,7 +53,7 @@ export function renderWardenPanelLayout(input: WardenPanelLayoutInput): string[]
   const statusWidth = width - avatarWidth - splitOverhead;
 
   if (statusWidth < MIN_SPLIT_STATUS_WIDTH) {
-    return input.statusRows.map((row) => truncateToWidth(row, width));
+    return input.statusRows.map((row) => terminateAnsiStyle(truncateToWidth(row, width)));
   }
 
   const rowCount = Math.max(input.avatarLines.length, input.statusRows.length);
@@ -46,7 +62,7 @@ export function renderWardenPanelLayout(input: WardenPanelLayoutInput): string[]
   for (let index = 0; index < rowCount; index += 1) {
     const avatar = padOrTruncate(input.avatarLines[index] ?? "", avatarWidth);
     const status = truncateToWidth(input.statusRows[index] ?? "", statusWidth);
-    rows.push(`${avatar} ${SEPARATOR} ${status}`);
+    rows.push(terminateAnsiStyle(`${avatar} ${SEPARATOR} ${status}`));
   }
 
   return rows;

@@ -62,3 +62,15 @@ test("warden layout hides avatar column when width is too narrow for a split lay
 
   assert.deepEqual(rows, ["ctx 42%", "Working"]);
 });
+
+test("warden layout resets ANSI color at row boundaries", () => {
+  const rows = renderWardenPanelLayout({
+    width: 48,
+    avatarWidth: 8,
+    avatarLines: ["avatar"],
+    statusRows: ["\u001b[31mLSP Inactive", "main *4 +1"],
+  });
+
+  assert.equal(rows[0], "avatar   │ \u001b[31mLSP Inactive\u001b[0m");
+  assert.equal(rows[1], "         │ main *4 +1");
+});
