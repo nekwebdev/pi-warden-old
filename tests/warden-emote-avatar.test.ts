@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, imageEmoteProfileHasIdleMidFrame, renderEmoteAvatarForActivity, selectAsciiEmoteFrame } from "../warden-panel/emote-avatar.ts";
+import { advanceIdleEmoteAnimation, advanceTalkEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, createTalkEmoteAnimationState, endTalkEmoteAnimation, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, imageEmoteProfileHasIdleMidFrame, recordTalkEmoteToken, renderEmoteAvatarForActivity, selectAsciiEmoteFrame, selectImageEmoteVariantName } from "../warden-panel/emote-avatar.ts";
 import { renderKittyImageLine } from "../warden-panel/emote-image-renderer.ts";
 
 function vendoredFallbackStates(): string[] {
@@ -63,6 +63,37 @@ test("frame selector supports deterministic weighted talk mouth boundaries", () 
   assert.equal(selectAsciiEmoteFrame("talk", { random: () => 0.999999 }), "(• O •)");
 });
 
+test("talk animation advances weighted mouth frames and closes after token gaps", () => {
+  const initial = createTalkEmoteAnimationState({ nowMs: 1_000, random: () => 0.5, talkTickMs: 120 });
+  const speaking = recordTalkEmoteToken(initial, "hello world", { nowMs: 1_000 });
+
+  const beforeTick = advanceTalkEmoteAnimation(speaking, { nowMs: 1_119, random: () => 0.9, talkTickMs: 120 });
+  assert.equal(beforeTick.variant, "open_medium");
+  assert.equal(beforeTick.nextDelayMs, 1);
+
+  const nextMouth = advanceTalkEmoteAnimation(beforeTick.state, { nowMs: 1_120, random: () => 0.9, talkTickMs: 120 });
+  assert.equal(nextMouth.variant, "open_wide");
+  assert.equal(nextMouth.nextDelayMs, 80);
+
+  const closed = advanceTalkEmoteAnimation(nextMouth.state, { nowMs: 1_240, random: () => 0.9, talkTickMs: 120 });
+  assert.equal(closed.variant, "close");
+  assert.equal(closed.state.mouthClosed, true);
+});
+
+test("talk animation caps post-stream reading hold at 500ms", () => {
+  const initial = createTalkEmoteAnimationState({ nowMs: 1_000, random: () => 0.15, talkTickMs: 120 });
+  const speaking = recordTalkEmoteToken(initial, "one two three four five six seven eight", { nowMs: 1_000 });
+  const ended = endTalkEmoteAnimation(speaking, { nowMs: 1_100 });
+
+  const stillReading = advanceTalkEmoteAnimation(ended, { nowMs: 1_120, random: () => 0.8, talkTickMs: 120, readingSpeedWordsPerSecond: 4 });
+  assert.equal(stillReading.active, true);
+  assert.equal(stillReading.variant, "open_wide");
+
+  const done = advanceTalkEmoteAnimation(stillReading.state, { nowMs: 1_600, random: () => 0, talkTickMs: 120, readingSpeedWordsPerSecond: 4 });
+  assert.equal(done.active, false);
+  assert.equal(done.variant, "close");
+});
+
 test("avatar renderer seam returns ASCII output with injected selection", () => {
   assert.deepEqual(renderEmoteAvatarForActivity("reading file: README.md", {
     capabilities: { ascii: true, image: false },
@@ -110,6 +141,19 @@ test("avatar renderer can select the copied blue image profile", () => {
 
   assert.equal(rendered.kind, "image");
   assert.equal(rendered.imagePath.endsWith("/emotes/pi-emote/blue/think/think_hard.png"), true);
+});
+
+test("think image variants cycle in emotes.json order when sequenceIndex is injected", () => {
+  const entry = {
+    default: "think.png",
+    hard: "think_hard.png",
+    curious: "think_curious.png",
+  } as const;
+
+  assert.equal(selectImageEmoteVariantName("think", entry, { sequenceIndex: 0 }), "default");
+  assert.equal(selectImageEmoteVariantName("think", entry, { sequenceIndex: 1 }), "hard");
+  assert.equal(selectImageEmoteVariantName("think", entry, { sequenceIndex: 2 }), "curious");
+  assert.equal(selectImageEmoteVariantName("think", entry, { sequenceIndex: 3 }), "default");
 });
 
 test("idle image profile mid-frame support is driven by emotes metadata", () => {

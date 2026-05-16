@@ -12,7 +12,7 @@ This package is derived from [pi-powerline-footer](https://github.com/nicobailon
 
 ## Features
 
-**Warden panel** — Default pi-warden display mode. It replaces the colored powerline text surface with a pi-emote-inspired avatar on the left and a semantic 3–4 line status card on the right. The final row uses the current working-vibes/activity message.
+**Warden panel** — Default pi-warden display mode. It replaces the colored powerline text surface with a pi-emote-inspired avatar on the left and a semantic status card on the right. During development, the first status row shows an emote debug label (for example `emote: idle/default` or `emote: talk/open_wide`); Pi's working-message/status line stays in its original fixed-status location.
 
 **Editor stash** — Press `Alt+S` to save your editor content and clear the editor, type a quick prompt, and your stashed text auto-restores when the agent finishes. Toggles between stash, pop, and update-existing-stash. A `stash` indicator appears in the powerline bar while text is stashed.
 
@@ -112,8 +112,8 @@ Supported avatar states:
 |-------|------------------|-------|--------------|-------|
 | `hi` | greeting, hello, hey | Implemented | Implemented | Greeting state. |
 | `idle` | missing or ambiguous activity | Implemented | Implemented | Supports `default`, `mid`, and `blink` when image profile metadata declares `mid`; two-image profiles keep old blink timing. |
-| `think` | thinking, reasoning | Implemented | Implemented | Supports `default` and `hard`. |
-| `talk` | answering, replying, conversation | Implemented | Implemented | Weighted mouth frames. |
+| `think` | thinking, reasoning | Implemented | Implemented | Stream-driven from `thinking_start` / `thinking_delta`; image profiles cycle all think variants in `emotes.json` order. |
+| `talk` | answering, replying, conversation | Implemented | Implemented | Stream-driven from `text_delta`; weighted mouth frames tick while text streams, close after token gaps, and hold for at most 500ms after stream end. |
 | `read` | reading | Implemented | Implemented | Deterministic frame cycling. |
 | `write` | writing, editing | Implemented | Implemented | Deterministic frame cycling. |
 | `tool` | tool, terminal, bash, command | Implemented | Implemented | Deterministic frame cycling. |
@@ -128,7 +128,7 @@ Supported avatar states:
 | Activity-to-state mapping | Implemented | Pure classifier maps warden activity text to explicit emote states. |
 | Named variants | Implemented | `idle.blink`, `think.hard`, and talk mouth variants are selectable through injected options. |
 | Multi-frame cycling | Implemented | List-backed states cycle deterministically through injected `sequenceIndex`. |
-| Weighted talk mouth selection | Implemented | Injected `random` source gives deterministic boundary-tested selection. |
+| Weighted talk mouth selection | Implemented | Injected `random` source gives deterministic boundary-tested selection; runtime animation uses a 200ms talk tick and token-gap close, with post-stream hold capped at 500ms. |
 | Renderer capability seam | Implemented | Callers inject capabilities; unsupported image output falls back to ASCII. |
 | Kitty image-protocol line rendering | Implemented | Isolated in `warden-panel/emote-image-renderer.ts`. |
 | Default runtime behavior | Implemented | `emote: "default"` prefers Kitty image-protocol output when terminal support is detected and falls back to ASCII; `emote: "blue"` selects the copied old default PNG profile; `emote: "ascii"` forces ASCII. |

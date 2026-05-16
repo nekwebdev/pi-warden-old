@@ -124,9 +124,8 @@ test("context usage changes repaint from live streaming message usage", () => {
   assert.doesNotMatch(source, /const requestContextStatusRender/);
   assert.match(source, /lastUserPrompt = "";\n\s+isStreaming = false;\n\s+liveAssistantUsage = null;\n\s+latestLoadedResourceCounts = null;\n\s+stashedEditorText = null;/);
   assert.match(source, /pi\.on\("agent_start", async \(_event, ctx\) => \{\n\s+isStreaming = true;\n\s+liveAssistantUsage = null;\n\s+onVibeAgentStart\(\);\n\s+dismissWelcome\(ctx, "agent_start"\);\n\s+currentCtx = ctx;\n\s+\}\);/);
-  assert.match(source, /pi\.on\("message_update", async \(event, ctx\) => \{\n\s+if \(isSessionAssistantMessage\(event\.message\)\n\s+&& event\.message\.stopReason !== "error"\n\s+&& event\.message\.stopReason !== "aborted"\n\s+&& getUsageTokenTotal\(event\.message\.usage\) > 0\) \{\n\s+liveAssistantUsage = event\.message\.usage;\n\s+currentCtx = ctx;\n\s+layoutDirty = true;\n\s+statusRenderScheduler\.schedule\(CONTEXT_STATUS_RENDER_MS\);\n\s+\}\n\s+\}\);/);
-  assert.match(source, /pi\.on\("message_end", async \(event, ctx\) => \{\n\s+currentCtx = ctx;\n\s+if \(isSessionAssistantMessage\(event\.message\)\) \{\n\s+if \(event\.message\.stopReason === "error" \|\| event\.message\.stopReason === "aborted"\) \{\n\s+liveAssistantUsage = null;\n\s+\} else if \(getUsageTokenTotal\(event\.message\.usage\) > 0\) \{\n\s+liveAssistantUsage = event\.message\.usage;\n\s+\}\n\s+\}\n\s+requestImmediateStatusRender\(\{ deferDuringTyping: false \}\);\n\s+\}\);/);
-  assert.match(source, /pi\.on\("agent_end", async \(_event, ctx\) => \{\n\s+isStreaming = false;\n\s+liveAssistantUsage = null;\n\s+currentCtx = ctx;/);
+  assert.match(source, /pi\.on\("message_update", async \(event, ctx\) => \{[\s\S]*liveAssistantUsage = event\.message\.usage;[\s\S]*statusRenderScheduler\.schedule\(CONTEXT_STATUS_RENDER_MS\);[\s\S]*const assistantEvent = event\.assistantMessageEvent;[\s\S]*if \(assistantEvent\.type === "thinking_start" \|\| assistantEvent\.type === "thinking_delta"\)/);
+  assert.match(source, /pi\.on\("message_end", async \(event, ctx\) => \{[\s\S]*liveAssistantUsage = null;[\s\S]*requestImmediateStatusRender\(\{ deferDuringTyping: false \}\);[\s\S]*\}\);/);
   assert.match(source, /pi\.on\("session_tree", async \(_event, ctx\) => \{\n\s+currentCtx = ctx;\n\s+currentThinkingLevel = null;\n\s+liveAssistantUsage = null;\n\s+requestImmediateStatusRender\(\{ deferDuringTyping: false \}\);\n\s+\}\);/);
   assert.match(source, /if \(getUsageTokenTotal\(m\.usage\) > 0\) \{\n\s+lastAssistant = m;\n\s+\}/);
   assert.match(source, /const coreContextUsage = isStreaming && liveAssistantUsage \? null : readCoreContextUsage\(ctx\)/);
@@ -154,8 +153,10 @@ test("fixed editor captures Pi status messages with the editor cluster", () => {
   assert.match(source, /const statusContainerCandidate = tuiChildren\[editorContainerMatch\.index - 2\] \?\? null/);
   assert.match(source, /fixedStatusContainer = statusContainerCandidate && typeof statusContainerCandidate\.render === "function"/);
   assert.match(source, /compositor\.renderHidden\(fixedStatusContainer, width\)\.filter\(\(line\) => visibleWidth\(line\) > 0\)/);
-  assert.match(source, /const statusActivity = config\.displayMode === "warden" \? lastVisibleLine\(statusContainerLines\) : undefined/);
-  assert.match(source, /statusLines: config\.displayMode === "warden"\n\s+\? \[\.\.\.aboveWidgetLines, \.\.\.renderPowerlineStatusLines\(width\)\]\n\s+: \[\.\.\.aboveWidgetLines, \.\.\.renderPowerlineStatusLines\(width\), \.\.\.statusContainerLines\]/);
+  assert.match(source, /function emoteDebugLabelForRender/);
+  assert.doesNotMatch(source, /const statusActivity = config\.displayMode === "warden" \? lastVisibleLine\(statusContainerLines\) : undefined/);
+  assert.match(source, /const workingMessageSpacer = config\.displayMode === "warden" && statusContainerLines\.length > 0 \? \[""\] : \[\]/);
+  assert.match(source, /statusLines: \[\.\.\.aboveWidgetLines, \.\.\.renderPowerlineStatusLines\(width\), \.\.\.statusContainerLines, \.\.\.workingMessageSpacer\]/);
   assert.match(source, /if \(fixedStatusContainer\?\.render\) compositor\.hideRenderable\(fixedStatusContainer\)/);
   assert.match(source, /fixedStatusContainer = null/);
 });

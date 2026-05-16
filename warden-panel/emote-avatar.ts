@@ -63,6 +63,34 @@ export interface IdleEmoteAnimationStep {
   nextDelayMs: number;
 }
 
+export type TalkEmoteAnimationVariant = "close" | "open_small" | "open_medium" | "open_wide";
+
+export interface TalkEmoteAnimationState {
+  startedAtMs: number;
+  lastTokenAtMs: number;
+  wordCount: number;
+  mouthClosed: boolean;
+  variant: TalkEmoteAnimationVariant;
+  nextFrameAtMs: number;
+  endedAtMs?: number;
+}
+
+export interface TalkEmoteAnimationOptions {
+  nowMs?: number;
+  random?: () => number;
+  readingSpeedWordsPerSecond?: number;
+  talkTickMs?: number;
+  tokenGapMs?: number;
+  maxPostStreamTalkMs?: number;
+}
+
+export interface TalkEmoteAnimationStep {
+  state: TalkEmoteAnimationState;
+  variant: TalkEmoteAnimationVariant;
+  active: boolean;
+  nextDelayMs: number;
+}
+
 export type EmoteAvatarRendererKind = "ascii" | "image";
 
 export interface EmoteAvatarRenderCapabilities {
@@ -177,6 +205,10 @@ const DEFAULT_BLINK_INTERVAL_MS = [3000, 6000] as const;
 const BLINK_DURATION_MS = 150;
 const DOUBLE_BLINK_GAP_MS = 100;
 const DOUBLE_BLINK_PROBABILITY = 0.15;
+const DEFAULT_TALK_TICK_MS = 200;
+const DEFAULT_TALK_TOKEN_GAP_MS = 200;
+const DEFAULT_READING_SPEED_WORDS_PER_SECOND = 4;
+const DEFAULT_MAX_POST_STREAM_TALK_MS = 500;
 const THREE_FRAME_SINGLE_BLINK_SEQUENCE: readonly IdleEmoteAnimationSequenceFrame[] = [
   { variant: "mid", durationMs: 100 },
   { variant: "blink", durationMs: 100 },
@@ -194,6 +226,39 @@ const THREE_FRAME_DOUBLE_BLINK_SEQUENCE: readonly IdleEmoteAnimationSequenceFram
 
 function isFrameList(entry: AsciiEmoteEntry): entry is ReadonlyArray<string> {
   return Array.isArray(entry);
+}
+
+function isFrameMap(entry: AsciiEmoteEntry): entry is Readonly<Record<string, string>> {
+  return typeof entry === "object" && entry !== null && !Array.isArray(entry);
+}
+
+function orderedVariantNames(entry: Readonly<Record<string, string>>): string[] {
+  return Object.entries(entry)
+    .filter(([, fileName]) => typeof fileName === "string")
+    .map(([variant]) => variant);
+}
+
+export function selectImageEmoteVariantName(
+  state: AsciiEmoteState,
+  entry: AsciiEmoteEntry,
+  selection: AsciiEmoteFrameSelection = {},
+): string | undefined {
+  if (!isFrameMap(entry)) return undefined;
+
+  if (selection.variant && entry[selection.variant]) return selection.variant;
+
+  if (state === "think" && selection.sequenceIndex !== undefined) {
+    const variants = orderedVariantNames(entry);
+    if (variants.length > 0) {
+      return variants[normalizeSequenceIndex(selection.sequenceIndex, variants.length)];
+    }
+  }
+
+  if (state === "talk" && selection.random) {
+    return selectWeightedTalkVariant(selection.random);
+  }
+
+  return undefined;
 }
 
 function defaultFrameForEntry(entry: AsciiEmoteEntry): string {
@@ -398,7 +463,7 @@ export function advanceIdleEmoteAnimation(
   };
 }
 
-function selectWeightedTalkVariant(random: (() => number) | undefined): string {
+function selectWeightedTalkVariant(random: (() => number) | undefined): TalkEmoteAnimationVariant {
   const roll = normalizedRandom(random);
   let threshold = 0;
   for (const frame of TALK_FRAME_WEIGHTS) {
@@ -406,6 +471,113 @@ function selectWeightedTalkVariant(random: (() => number) | undefined): string {
     if (roll < threshold) return frame.variant;
   }
   return TALK_FRAME_WEIGHTS[TALK_FRAME_WEIGHTS.length - 1].variant;
+}
+
+function countWords(text: string): number {
+  return text.split(/\s+/).filter((word) => word.length > 0).length;
+}
+
+function talkTargetDurationMs(state: TalkEmoteAnimationState, readingSpeedWordsPerSecond: number): number {
+  if (!Number.isFinite(readingSpeedWordsPerSecond) || readingSpeedWordsPerSecond <= 0) return 0;
+  return (state.wordCount / readingSpeedWordsPerSecond) * 1000;
+}
+
+function minPositiveDelay(delays: number[]): number {
+  const positiveDelays = delays.filter((delay) => Number.isFinite(delay) && delay > 0);
+  if (positiveDelays.length === 0) return 0;
+  return clampDelayMs(Math.min(...positiveDelays));
+}
+
+export function createTalkEmoteAnimationState(
+  options: TalkEmoteAnimationOptions = {},
+): TalkEmoteAnimationState {
+  const nowMs = options.nowMs ?? Date.now();
+  const talkTickMs = options.talkTickMs ?? DEFAULT_TALK_TICK_MS;
+  return {
+    startedAtMs: nowMs,
+    lastTokenAtMs: nowMs,
+    wordCount: 0,
+    mouthClosed: false,
+    variant: selectWeightedTalkVariant(options.random),
+    nextFrameAtMs: nowMs + talkTickMs,
+  };
+}
+
+export function recordTalkEmoteToken(
+  state: TalkEmoteAnimationState,
+  text: string,
+  options: TalkEmoteAnimationOptions = {},
+): TalkEmoteAnimationState {
+  const nowMs = options.nowMs ?? Date.now();
+  const { endedAtMs: _endedAtMs, ...activeState } = state;
+  return {
+    ...activeState,
+    lastTokenAtMs: nowMs,
+    wordCount: state.wordCount + countWords(text),
+    mouthClosed: false,
+  };
+}
+
+export function endTalkEmoteAnimation(
+  state: TalkEmoteAnimationState,
+  options: TalkEmoteAnimationOptions = {},
+): TalkEmoteAnimationState {
+  return {
+    ...state,
+    mouthClosed: false,
+    endedAtMs: options.nowMs ?? Date.now(),
+  };
+}
+
+export function advanceTalkEmoteAnimation(
+  state: TalkEmoteAnimationState,
+  options: TalkEmoteAnimationOptions = {},
+): TalkEmoteAnimationStep {
+  const nowMs = options.nowMs ?? Date.now();
+  const talkTickMs = options.talkTickMs ?? DEFAULT_TALK_TICK_MS;
+  const tokenGapMs = options.tokenGapMs ?? DEFAULT_TALK_TOKEN_GAP_MS;
+  const readingSpeedWordsPerSecond = options.readingSpeedWordsPerSecond ?? DEFAULT_READING_SPEED_WORDS_PER_SECOND;
+  const maxPostStreamTalkMs = options.maxPostStreamTalkMs ?? DEFAULT_MAX_POST_STREAM_TALK_MS;
+  const targetDurationMs = talkTargetDurationMs(state, readingSpeedWordsPerSecond);
+  const readingEndsAtMs = state.startedAtMs + targetDurationMs;
+  const targetEndsAtMs = state.endedAtMs === undefined
+    ? readingEndsAtMs
+    : Math.min(readingEndsAtMs, state.endedAtMs + Math.max(0, maxPostStreamTalkMs));
+
+  if (state.endedAtMs !== undefined && nowMs >= targetEndsAtMs) {
+    return {
+      state,
+      variant: "close",
+      active: false,
+      nextDelayMs: 0,
+    };
+  }
+
+  const mouthClosed = state.endedAtMs === undefined && nowMs - state.lastTokenAtMs >= tokenGapMs;
+  let variant = state.variant;
+  let nextFrameAtMs = state.nextFrameAtMs;
+  if (nowMs >= nextFrameAtMs) {
+    variant = mouthClosed ? "close" : selectWeightedTalkVariant(options.random);
+    nextFrameAtMs = nowMs + talkTickMs;
+  }
+
+  const nextDelayMs = minPositiveDelay([
+    nextFrameAtMs - nowMs,
+    state.endedAtMs === undefined ? state.lastTokenAtMs + tokenGapMs - nowMs : Number.POSITIVE_INFINITY,
+    state.endedAtMs === undefined ? Number.POSITIVE_INFINITY : targetEndsAtMs - nowMs,
+  ]);
+
+  return {
+    state: {
+      ...state,
+      mouthClosed,
+      variant,
+      nextFrameAtMs,
+    },
+    variant,
+    active: true,
+    nextDelayMs,
+  };
 }
 
 export function selectAsciiEmoteFrame(
@@ -417,9 +589,7 @@ export function selectAsciiEmoteFrame(
   if (isFrameList(entry)) {
     return entry[normalizeSequenceIndex(selection.sequenceIndex, entry.length)] ?? defaultFrameForEntry(PI_EMOTE_ASCII_CATALOGUE.idle);
   }
-  const variant = selection.random && state === "talk"
-    ? selectWeightedTalkVariant(selection.random)
-    : selection.variant;
+  const variant = selectImageEmoteVariantName(state, entry, selection);
   if (variant && entry[variant]) return entry[variant];
   return defaultFrameForEntry(entry);
 }
@@ -463,9 +633,7 @@ function selectImageEmotePath(
   if (isFrameList(entry)) {
     return entry[normalizeSequenceIndex(selection.sequenceIndex, entry.length)] ?? defaultFrameForEntry(catalogue.idle);
   }
-  const variant = selection.random && state === "talk"
-    ? selectWeightedTalkVariant(selection.random)
-    : selection.variant;
+  const variant = selectImageEmoteVariantName(state, entry, selection);
   if (variant && entry[variant]) return entry[variant];
   return defaultFrameForEntry(entry);
 }

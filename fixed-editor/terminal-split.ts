@@ -1010,7 +1010,7 @@ export class TerminalSplitCompositor {
         + setScrollRegion(1, scrollBottom)
         + moveCursor(screenRow, 1)
         + data
-        + buildFixedClusterPaint(this.decorateCluster(cluster), rawRows, width, this.getShowHardwareCursor())
+        + resetScrollRegion()
         + endSynchronizedOutput();
 
       this.originalWrite(buffer);

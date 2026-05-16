@@ -38,13 +38,8 @@ import { createRenderScheduler } from "./render-scheduler.ts";
 import { readCoreContextUsage } from "./context-usage.ts";
 import { createTrackedWorkingMessageSetter } from "./warden-panel/activity.ts";
 import { parseWardenDisplayCommand } from "./warden-panel/command.ts";
-import {
-  advanceIdlePulseAnimation,
-  createIdlePulseAnimationState,
-  renderWardenDisplayLines,
-  type IdlePulseAnimationState,
-} from "./warden-panel/display.ts";
-import { advanceIdleEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, imageEmoteProfileHasIdleMidFrame, type IdleEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
+import { renderWardenDisplayLines } from "./warden-panel/display.ts";
+import { advanceIdleEmoteAnimation, advanceTalkEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, createTalkEmoteAnimationState, endTalkEmoteAnimation, imageEmoteProfileHasIdleMidFrame, recordTalkEmoteToken, type EmoteAvatarRenderOptions, type IdleEmoteAnimationState, type TalkEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
 import { advancePostWelcomeGreeting, createPostWelcomeGreetingState, markWelcomeGreetingShown, startPostWelcomeGreetingOnDismiss, type PostWelcomeGreetingDismissReason, type PostWelcomeGreetingState } from "./warden-panel/post-welcome-greeting.ts";
 import { selectWardenConfigSetting, selectWardenConfigWriteKey } from "./warden-panel/settings.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
@@ -718,8 +713,8 @@ function writePowerlineSetting(cwd: string, update: (existingPowerlineSetting: u
     return false;
   }
 
-  const writeToProject = Object.prototype.hasOwnProperty.call(projectSettings, "warden")
-    || Object.prototype.hasOwnProperty.call(projectSettings, "powerline");
+  const writeToProject = Object.hasOwn(projectSettings, "warden")
+    || Object.hasOwn(projectSettings, "powerline");
   const settingsPath = writeToProject ? projectSettingsPath : globalSettingsPath;
   const settings = writeToProject ? projectSettings : globalSettings;
   const settingKey = selectWardenConfigWriteKey(settings);
@@ -775,7 +770,7 @@ function writePowerlineEmoteModeSetting(
 const PRESET_NAMES = Object.keys(PRESETS) as StatusLinePreset[];
 
 function isValidPreset(value: unknown): value is StatusLinePreset {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(PRESETS, value);
+  return typeof value === "string" && Object.hasOwn(PRESETS, value);
 }
 
 function normalizePreset(value: unknown): StatusLinePreset | null {
@@ -1058,8 +1053,8 @@ function computeResponsiveLayout(
   // Account for: leading space (1) + trailing space (1) = 2 chars overhead
   const baseOverhead = 2;
   let currentWidth = baseOverhead;
-  let topSegments: string[] = [];
-  let overflowSegments: { content: string; width: number }[] = [];
+  const topSegments: string[] = [];
+  const overflowSegments: { content: string; width: number }[] = [];
   let overflow = false;
   
   for (const seg of renderedSegments) {
@@ -1077,7 +1072,7 @@ function computeResponsiveLayout(
   // Fit overflow segments into secondary row (same width constraint)
   // Stop at first non-fitting segment to preserve ordering
   let secondaryWidth = baseOverhead;
-  let secondarySegments: string[] = [];
+  const secondarySegments: string[] = [];
   
   for (const seg of overflowSegments) {
     const neededWidth = seg.width + (secondarySegments.length > 0 ? sepWidth : 0);
@@ -1149,8 +1144,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   let lastEditorInputAt = 0;
   let idleEmoteAnimationState: IdleEmoteAnimationState | null = null;
   let lastAvatarActivityState: string | null = null;
-  let idlePulseAnimationState: IdlePulseAnimationState | null = null;
+  let avatarThinkingStartedAtMs: number | null = null;
+  let avatarTalkAnimationState: TalkEmoteAnimationState | null = null;
 
+  const THINK_EMOTE_FRAME_MS = 800;
   const getShellPath = () => process.env.SHELL || "/bin/sh";
   const getShellCwd = () => shellSession?.state.cwd ?? currentCtx?.cwd ?? process.cwd();
   const welcomeDismissScheduler = createWelcomeDismissScheduler({
@@ -1396,7 +1393,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     // Initialize vibe manager (needs modelRegistry from ctx)
     initVibeManager(ctx);
     if (ctx.hasUI) {
-      trackedWorkingMessage = createTrackedWorkingMessageSetter(ctx.ui.setWorkingMessage, { forward: () => config.displayMode !== "warden" });
+      trackedWorkingMessage = createTrackedWorkingMessageSetter(ctx.ui.setWorkingMessage);
     }
     
     if (enabled && ctx.hasUI) {
@@ -1529,10 +1526,40 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       layoutDirty = true;
       statusRenderScheduler.schedule(CONTEXT_STATUS_RENDER_MS);
     }
+
+    const assistantEvent = event.assistantMessageEvent;
+    if (!assistantEvent) return;
+
+    currentCtx = ctx;
+    if (assistantEvent.type === "thinking_start" || assistantEvent.type === "thinking_delta") {
+      if (avatarThinkingStartedAtMs === null) avatarThinkingStartedAtMs = Date.now();
+      avatarTalkAnimationState = null;
+      requestImmediateStatusRender({ deferDuringTyping: false });
+      return;
+    }
+
+    if (assistantEvent.type === "text_delta") {
+      const nowMs = Date.now();
+      avatarThinkingStartedAtMs = null;
+      const talkWasActive = avatarTalkAnimationState !== null && avatarTalkAnimationState.endedAtMs === undefined;
+      const talkState = avatarTalkAnimationState ?? createTalkEmoteAnimationState({ nowMs, random: Math.random });
+      avatarTalkAnimationState = recordTalkEmoteToken(talkState, assistantEvent.delta, { nowMs });
+      if (!talkWasActive) requestImmediateStatusRender({ deferDuringTyping: false });
+      return;
+    }
+
+    if (assistantEvent.type === "thinking_end") {
+      avatarThinkingStartedAtMs = null;
+      requestImmediateStatusRender({ deferDuringTyping: false });
+    }
   });
 
   pi.on("message_end", async (event, ctx) => {
     currentCtx = ctx;
+    avatarThinkingStartedAtMs = null;
+    if (avatarTalkAnimationState && avatarTalkAnimationState.endedAtMs === undefined) {
+      avatarTalkAnimationState = endTalkEmoteAnimation(avatarTalkAnimationState);
+    }
     if (isSessionAssistantMessage(event.message)) {
       if (event.message.stopReason === "error" || event.message.stopReason === "aborted") {
         liveAssistantUsage = null;
@@ -1545,6 +1572,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
   pi.on("turn_end", async (_event, ctx) => {
     currentCtx = ctx;
+    avatarThinkingStartedAtMs = null;
+    if (avatarTalkAnimationState && avatarTalkAnimationState.endedAtMs === undefined) {
+      avatarTalkAnimationState = endTalkEmoteAnimation(avatarTalkAnimationState);
+    }
     requestImmediateStatusRender({ deferDuringTyping: false });
   });
 
@@ -1868,6 +1899,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   pi.on("agent_end", async (_event, ctx) => {
     isStreaming = false;
     liveAssistantUsage = null;
+    avatarThinkingStartedAtMs = null;
     currentCtx = ctx;
     if (ctx.hasUI) {
       onVibeAgentEnd(trackedWorkingMessage.set); // working-vibes internal state + reset message
@@ -2416,8 +2448,37 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return notifications;
   }
 
-  function lastVisibleLine(lines: string[]): string | undefined {
-    return lines.findLast((line) => visibleWidth(line) > 0);
+  function emoteDebugLabelForRender(activity: string | undefined, avatarRenderOptions: EmoteAvatarRenderOptions | undefined, idleVariant: string | undefined): string {
+    const state = classifyEmoteActivity(activity);
+    if (state === "idle") return `emote: idle/${idleVariant ?? "default"}`;
+    if (state === "talk") return `emote: talk/${avatarRenderOptions?.variant ?? "close"}`;
+    if (state === "think" && avatarRenderOptions?.sequenceIndex !== undefined) return `emote: think#${avatarRenderOptions.sequenceIndex}`;
+    return `emote: ${state}`;
+  }
+
+  function nextAvatarActivityForRender(baseActivity: string | undefined): { activity: string | undefined; avatarRenderOptions: EmoteAvatarRenderOptions | undefined } {
+    if (config.displayMode !== "warden") {
+      return { activity: baseActivity, avatarRenderOptions: undefined };
+    }
+
+    if (avatarThinkingStartedAtMs !== null) {
+      const nowMs = Date.now();
+      const elapsedMs = Math.max(0, nowMs - avatarThinkingStartedAtMs);
+      const sequenceIndex = Math.floor(elapsedMs / THINK_EMOTE_FRAME_MS);
+      requestStatusRender(Math.max(1, THINK_EMOTE_FRAME_MS - (elapsedMs % THINK_EMOTE_FRAME_MS)));
+      return { activity: "thinking hard about approach", avatarRenderOptions: { sequenceIndex } };
+    }
+
+    if (avatarTalkAnimationState) {
+      const step = advanceTalkEmoteAnimation(avatarTalkAnimationState, { nowMs: Date.now(), random: Math.random });
+      avatarTalkAnimationState = step.active ? step.state : null;
+      if (step.active) {
+        requestStatusRender(step.nextDelayMs);
+        return { activity: "answering user message", avatarRenderOptions: { variant: step.variant } };
+      }
+    }
+
+    return { activity: baseActivity, avatarRenderOptions: undefined };
   }
 
   function nextIdleEmoteVariant(activity: string | undefined): string | undefined {
@@ -2444,23 +2505,6 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return step.variant;
   }
 
-  function nextIdlePulseFrameIndex(activity: string | undefined): number | null | undefined {
-    if (config.displayMode !== "warden" || activity?.trim()) {
-      idlePulseAnimationState = null;
-      return undefined;
-    }
-
-    const nowMs = Date.now();
-    if (!idlePulseAnimationState) {
-      idlePulseAnimationState = createIdlePulseAnimationState({ nowMs, random: Math.random });
-    }
-
-    const step = advanceIdlePulseAnimation(idlePulseAnimationState, { nowMs, random: Math.random });
-    idlePulseAnimationState = step.state;
-    requestStatusRender(step.nextDelayMs);
-
-    return step.activity === "Idle" ? null : step.state.frameIndex - 1;
-  }
 
   function currentPostWelcomeGreetingActivity(): string | undefined {
     const step = advancePostWelcomeGreeting(postWelcomeGreetingState, { nowMs: Date.now() });
@@ -2471,9 +2515,14 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return step.activity;
   }
 
-  function renderPowerlineDisplayLines(width: number, theme: Theme, statusActivity?: string): { topLines: string[]; secondaryLines: string[] } {
+  function renderPowerlineDisplayLines(width: number, theme: Theme): { topLines: string[]; secondaryLines: string[] } {
     const layout = getResponsiveLayout(width, theme);
     const activity = currentPostWelcomeGreetingActivity() ?? trackedWorkingMessage.get();
+    const avatarSelection = nextAvatarActivityForRender(activity);
+    const idleEmoteVariant = config.displayMode === "warden" ? nextIdleEmoteVariant(avatarSelection.activity ?? activity) : undefined;
+    const emoteDebugLabel = config.displayMode === "warden"
+      ? emoteDebugLabelForRender(avatarSelection.activity ?? activity, avatarSelection.avatarRenderOptions, idleEmoteVariant)
+      : undefined;
     return renderWardenDisplayLines({
       mode: config.displayMode,
       emoteMode: config.emote,
@@ -2483,16 +2532,17 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       legacySecondaryLines: layout.secondaryContent ? [layout.secondaryContent] : [],
       renderedSegments: layout.renderedSegments,
       activity,
-      statusActivity,
-      idleEmoteVariant: config.displayMode === "warden" ? nextIdleEmoteVariant(activity) : undefined,
-      idlePulseFrameIndex: nextIdlePulseFrameIndex(activity),
+      avatarActivity: avatarSelection.activity,
+      statusActivity: emoteDebugLabel,
+      idleEmoteVariant,
+      avatarRenderOptions: avatarSelection.avatarRenderOptions,
     });
   }
 
-  function renderPowerlineTopLines(width: number, theme: Theme, statusActivity?: string): string[] {
+  function renderPowerlineTopLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
 
-    return renderPowerlineDisplayLines(width, theme, statusActivity).topLines;
+    return renderPowerlineDisplayLines(width, theme).topLines;
   }
 
   function renderPowerlineSecondaryLines(width: number, theme: Theme): string[] {
@@ -2617,14 +2667,12 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           : [];
         const aboveWidgetLines = fixedWidgetContainerAbove ? compositor.renderHidden(fixedWidgetContainerAbove, width) : [];
         const belowWidgetLines = fixedWidgetContainerBelow ? compositor.renderHidden(fixedWidgetContainerBelow, width) : [];
-        const statusActivity = config.displayMode === "warden" ? lastVisibleLine(statusContainerLines) : undefined;
+        const workingMessageSpacer = config.displayMode === "warden" && statusContainerLines.length > 0 ? [""] : [];
         return renderFixedEditorCluster({
           width,
           terminalRows,
-          statusLines: config.displayMode === "warden"
-            ? [...aboveWidgetLines, ...renderPowerlineStatusLines(width)]
-            : [...aboveWidgetLines, ...renderPowerlineStatusLines(width), ...statusContainerLines],
-          topLines: renderPowerlineTopLines(width, theme, statusActivity),
+          statusLines: [...aboveWidgetLines, ...renderPowerlineStatusLines(width), ...statusContainerLines, ...workingMessageSpacer],
+          topLines: renderPowerlineTopLines(width, theme),
           editorLines: fixedEditorContainer ? compositor.renderHidden(fixedEditorContainer, width) : [],
           secondaryLines: [...renderPowerlineSecondaryLines(width, theme), ...belowWidgetLines],
           transcriptLines: renderBashTranscriptLines(width, theme),

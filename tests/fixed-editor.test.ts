@@ -210,8 +210,9 @@ test("terminal split reserves rows, hides root renderables, repaints, and cleans
   assert.ok(terminal.writes[0]?.includes("\x1b[?1002h"));
   assert.ok(terminal.writes[0]?.includes("\x1b[?1006h"));
   assert.ok(terminal.writes[1]?.includes("\x1b[1;10r\x1b[3;1Hbody"));
-  assert.ok(terminal.writes[1]?.includes("cluster:40"));
-  assert.ok(terminal.writes[1]?.includes("hidden:40"));
+  assert.ok(terminal.writes[1]?.includes("\x1b[r"));
+  assert.equal(terminal.writes[1]?.includes("cluster:40"), false);
+  assert.equal(terminal.writes[1]?.includes("hidden:40"), false);
   assert.ok(terminal.writes[2]?.includes("cluster:40"));
 
   compositor.dispose();
@@ -378,6 +379,7 @@ test("terminal split anchors diff writes to the visible viewport row", () => {
   terminal.write("diff");
 
   assert.ok(terminal.writes[1]?.includes("\x1b[1;10r\x1b[6;1Hdiff"));
+  assert.ok(terminal.writes[1]?.includes("\x1b[r"));
 
   compositor.dispose();
 });
