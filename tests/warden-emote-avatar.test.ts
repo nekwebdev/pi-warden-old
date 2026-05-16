@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { advanceIdleEmoteAnimation, advanceTalkEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, createTalkEmoteAnimationState, endTalkEmoteAnimation, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, imageEmoteProfileHasIdleMidFrame, recordTalkEmoteToken, renderEmoteAvatarForActivity, selectAsciiEmoteFrame, selectImageEmoteVariantName } from "../warden-panel/emote-avatar.ts";
+import { advanceCycleEmoteAnimation, advanceIdleEmoteAnimation, advanceTalkEmoteAnimation, classifyEmoteActivity, createCycleEmoteAnimationState, createIdleEmoteAnimationState, createTalkEmoteAnimationState, endTalkEmoteAnimation, getAsciiEmoteCatalogue, getDefaultEmoteAvatarLines, getEmoteAvatarForActivity, getEmoteFrameCount, imageEmoteProfileHasIdleMidFrame, recordTalkEmoteToken, renderEmoteAvatarForActivity, selectAsciiEmoteFrame, selectImageEmoteVariantName } from "../warden-panel/emote-avatar.ts";
 import { renderKittyImageLine } from "../warden-panel/emote-image-renderer.ts";
 
 function vendoredFallbackStates(): string[] {
@@ -92,6 +92,45 @@ test("talk animation caps post-stream reading hold at 500ms", () => {
   const done = advanceTalkEmoteAnimation(stillReading.state, { nowMs: 1_600, random: () => 0, talkTickMs: 120, readingSpeedWordsPerSecond: 4 });
   assert.equal(done.active, false);
   assert.equal(done.variant, "close");
+});
+
+test("cycle emote animation mirrors pi-emote ping-pong frame timing", () => {
+  const state = createCycleEmoteAnimationState({ nowMs: 1_000, cycleMs: 500 });
+
+  const waiting = advanceCycleEmoteAnimation(state, 3, { nowMs: 1_250, cycleMs: 500 });
+  assert.equal(waiting.sequenceIndex, 0);
+  assert.equal(waiting.nextDelayMs, 250);
+  assert.equal(waiting.active, true);
+
+  const second = advanceCycleEmoteAnimation(waiting.state, 3, { nowMs: 1_500, cycleMs: 500 });
+  assert.equal(second.sequenceIndex, 1);
+  assert.equal(second.state.direction, 1);
+  assert.equal(second.state.stepCount, 1);
+
+  const third = advanceCycleEmoteAnimation(second.state, 3, { nowMs: 2_000, cycleMs: 500 });
+  assert.equal(third.sequenceIndex, 2);
+  assert.equal(third.state.direction, -1);
+
+  const back = advanceCycleEmoteAnimation(third.state, 3, { nowMs: 2_500, cycleMs: 500 });
+  assert.equal(back.sequenceIndex, 1);
+  assert.equal(back.state.direction, -1);
+});
+
+test("cycle emote animation can stop after a bounded loop count", () => {
+  const state = createCycleEmoteAnimationState({ nowMs: 1_000, cycleMs: 100 });
+  const first = advanceCycleEmoteAnimation(state, 2, { nowMs: 1_100, cycleMs: 100, maxSteps: 4 });
+  const second = advanceCycleEmoteAnimation(first.state, 2, { nowMs: 1_200, cycleMs: 100, maxSteps: 4 });
+  const third = advanceCycleEmoteAnimation(second.state, 2, { nowMs: 1_300, cycleMs: 100, maxSteps: 4 });
+  const fourth = advanceCycleEmoteAnimation(third.state, 2, { nowMs: 1_400, cycleMs: 100, maxSteps: 4 });
+
+  assert.equal(fourth.active, false);
+  assert.equal(fourth.state.stepCount, 4);
+});
+
+test("read and failure emote frame counts come from available frame lists", () => {
+  assert.equal(getEmoteFrameCount("read"), 2);
+  assert.equal(getEmoteFrameCount("read", "default"), 2);
+  assert.equal(getEmoteFrameCount("failure"), 2);
 });
 
 test("avatar renderer seam returns ASCII output with injected selection", () => {

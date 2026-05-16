@@ -91,6 +91,26 @@ export interface TalkEmoteAnimationStep {
   nextDelayMs: number;
 }
 
+export interface CycleEmoteAnimationState {
+  frameIndex: number;
+  direction: 1 | -1;
+  nextFrameAtMs: number;
+  stepCount: number;
+}
+
+export interface CycleEmoteAnimationOptions {
+  nowMs?: number;
+  cycleMs?: number;
+  maxSteps?: number;
+}
+
+export interface CycleEmoteAnimationStep {
+  state: CycleEmoteAnimationState;
+  sequenceIndex: number;
+  nextDelayMs: number;
+  active: boolean;
+}
+
 export type EmoteAvatarRendererKind = "ascii" | "image";
 
 export interface EmoteAvatarRenderCapabilities {
@@ -134,7 +154,7 @@ const PI_EMOTE_ASCII_CATALOGUE: AsciiEmoteCatalogue = {
   read: ["( ╭ರᴥ•́)", "( ╭ರᴥ•)"],
   write: ["( ｡ ｡).φ", "( ｡ ｡)φ."],
   tool: ["( • ω•)n", "( • ω•)m"],
-  failure: "( ° Д°)#",
+  failure: ["( ° Д°)#", "( ° Д°)!"],
   compact: "(-᷅ _ -᷄;)",
 } as const;
 
@@ -205,10 +225,11 @@ const DEFAULT_BLINK_INTERVAL_MS = [3000, 6000] as const;
 const BLINK_DURATION_MS = 150;
 const DOUBLE_BLINK_GAP_MS = 100;
 const DOUBLE_BLINK_PROBABILITY = 0.15;
-const DEFAULT_TALK_TICK_MS = 200;
+const DEFAULT_TALK_TICK_MS = 100;
 const DEFAULT_TALK_TOKEN_GAP_MS = 200;
 const DEFAULT_READING_SPEED_WORDS_PER_SECOND = 4;
 const DEFAULT_MAX_POST_STREAM_TALK_MS = 500;
+const DEFAULT_CYCLE_MS = 400;
 const THREE_FRAME_SINGLE_BLINK_SEQUENCE: readonly IdleEmoteAnimationSequenceFrame[] = [
   { variant: "mid", durationMs: 100 },
   { variant: "blink", durationMs: 100 },
@@ -488,6 +509,78 @@ function minPositiveDelay(delays: number[]): number {
   return clampDelayMs(Math.min(...positiveDelays));
 }
 
+export function createCycleEmoteAnimationState(
+  options: CycleEmoteAnimationOptions = {},
+): CycleEmoteAnimationState {
+  const nowMs = options.nowMs ?? Date.now();
+  return {
+    frameIndex: 0,
+    direction: 1,
+    nextFrameAtMs: nowMs + (options.cycleMs ?? DEFAULT_CYCLE_MS),
+    stepCount: 0,
+  };
+}
+
+export function advanceCycleEmoteAnimation(
+  state: CycleEmoteAnimationState,
+  frameCount: number,
+  options: CycleEmoteAnimationOptions = {},
+): CycleEmoteAnimationStep {
+  const nowMs = options.nowMs ?? Date.now();
+  const cycleMs = options.cycleMs ?? DEFAULT_CYCLE_MS;
+  const maxSteps = options.maxSteps;
+  if (maxSteps !== undefined && state.stepCount >= maxSteps) {
+    return {
+      state,
+      sequenceIndex: normalizeSequenceIndex(state.frameIndex, Math.max(1, frameCount)),
+      nextDelayMs: 0,
+      active: false,
+    };
+  }
+
+  if (frameCount <= 1) {
+    return {
+      state: { frameIndex: 0, direction: 1, nextFrameAtMs: nowMs + cycleMs, stepCount: state.stepCount + 1 },
+      sequenceIndex: 0,
+      nextDelayMs: cycleMs,
+      active: maxSteps === undefined || state.stepCount + 1 < maxSteps,
+    };
+  }
+
+  if (nowMs < state.nextFrameAtMs) {
+    return {
+      state,
+      sequenceIndex: normalizeSequenceIndex(state.frameIndex, frameCount),
+      nextDelayMs: clampDelayMs(state.nextFrameAtMs - nowMs),
+      active: true,
+    };
+  }
+
+  let frameIndex = state.frameIndex + state.direction;
+  let direction = state.direction;
+  if (frameIndex >= frameCount - 1) {
+    frameIndex = frameCount - 1;
+    direction = -1;
+  }
+  if (frameIndex <= 0) {
+    frameIndex = 0;
+    direction = 1;
+  }
+
+  const stepCount = state.stepCount + 1;
+  return {
+    state: {
+      frameIndex,
+      direction,
+      nextFrameAtMs: nowMs + cycleMs,
+      stepCount,
+    },
+    sequenceIndex: frameIndex,
+    nextDelayMs: cycleMs,
+    active: maxSteps === undefined || stepCount < maxSteps,
+  };
+}
+
 export function createTalkEmoteAnimationState(
   options: TalkEmoteAnimationOptions = {},
 ): TalkEmoteAnimationState {
@@ -596,6 +689,14 @@ export function selectAsciiEmoteFrame(
 
 export function getAsciiEmoteCatalogue(): AsciiEmoteCatalogue {
   return PI_EMOTE_ASCII_CATALOGUE;
+}
+
+export function getEmoteFrameCount(state: AsciiEmoteState, profile?: WardenImageEmoteProfile): number {
+  const catalogue = profile ? PI_EMOTE_IMAGE_CATALOGUES[profile] : PI_EMOTE_ASCII_CATALOGUE;
+  const entry = catalogue[state] ?? catalogue.idle;
+  if (isFrameList(entry)) return entry.length;
+  if (isFrameMap(entry)) return Math.max(1, orderedVariantNames(entry).length);
+  return 1;
 }
 
 export function getDefaultEmoteAvatarLines(): string[] {

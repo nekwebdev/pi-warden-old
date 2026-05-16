@@ -39,7 +39,7 @@ import { readCoreContextUsage } from "./context-usage.ts";
 import { createTrackedWorkingMessageSetter } from "./warden-panel/activity.ts";
 import { parseWardenDisplayCommand } from "./warden-panel/command.ts";
 import { renderWardenDisplayLines } from "./warden-panel/display.ts";
-import { advanceIdleEmoteAnimation, advanceTalkEmoteAnimation, classifyEmoteActivity, createIdleEmoteAnimationState, createTalkEmoteAnimationState, endTalkEmoteAnimation, imageEmoteProfileHasIdleMidFrame, recordTalkEmoteToken, type EmoteAvatarRenderOptions, type IdleEmoteAnimationState, type TalkEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
+import { advanceCycleEmoteAnimation, advanceIdleEmoteAnimation, advanceTalkEmoteAnimation, classifyEmoteActivity, createCycleEmoteAnimationState, createIdleEmoteAnimationState, createTalkEmoteAnimationState, endTalkEmoteAnimation, getEmoteFrameCount, imageEmoteProfileHasIdleMidFrame, recordTalkEmoteToken, type CycleEmoteAnimationState, type EmoteActivityState, type EmoteAvatarRenderOptions, type IdleEmoteAnimationState, type TalkEmoteAnimationState } from "./warden-panel/emote-avatar.ts";
 import { advancePostWelcomeGreeting, createPostWelcomeGreetingState, markWelcomeGreetingShown, startPostWelcomeGreetingOnDismiss, type PostWelcomeGreetingDismissReason, type PostWelcomeGreetingState } from "./warden-panel/post-welcome-greeting.ts";
 import { selectWardenConfigSetting, selectWardenConfigWriteKey } from "./warden-panel/settings.ts";
 import { renderFixedEditorCluster } from "./fixed-editor/cluster.ts";
@@ -1146,6 +1146,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   let lastAvatarActivityState: string | null = null;
   let avatarThinkingStartedAtMs: number | null = null;
   let avatarTalkAnimationState: TalkEmoteAnimationState | null = null;
+  let avatarCycleActivityState: EmoteActivityState | null = null;
+  let avatarCycleAnimationState: CycleEmoteAnimationState | null = null;
+  let avatarCycleResumeActivityState: EmoteActivityState | null = null;
+  let stickyAvatarActivityState: EmoteActivityState | null = null;
 
   const THINK_EMOTE_FRAME_MS = 800;
   const getShellPath = () => process.env.SHELL || "/bin/sh";
@@ -1186,6 +1190,43 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     forceNextLayoutRecompute = true;
     statusRenderScheduler.cancel();
     statusRenderScheduler.schedule(0);
+  };
+
+  const toolNameToEmoteActivityState = (toolName: string | undefined): EmoteActivityState => {
+    switch ((toolName ?? "").toLowerCase()) {
+      case "read":
+        return "read";
+      case "write":
+      case "edit":
+        return "write";
+      default:
+        return "tool";
+    }
+  };
+
+  const startCycleEmoteActivity = (state: EmoteActivityState) => {
+    avatarThinkingStartedAtMs = null;
+    avatarTalkAnimationState = null;
+    if (state === "failure" && avatarCycleActivityState && avatarCycleActivityState !== "failure") {
+      avatarCycleResumeActivityState = avatarCycleActivityState;
+    }
+    stickyAvatarActivityState = state;
+    if (avatarCycleActivityState === state && avatarCycleAnimationState) {
+      return;
+    }
+    avatarCycleActivityState = state;
+    avatarCycleAnimationState = createCycleEmoteAnimationState({ nowMs: Date.now() });
+    requestImmediateStatusRender({ deferDuringTyping: false });
+  };
+
+  const clearCycleEmoteActivity = () => {
+    avatarCycleActivityState = null;
+    avatarCycleAnimationState = null;
+    avatarCycleResumeActivityState = null;
+  };
+
+  const clearStickyAvatarActivity = () => {
+    stickyAvatarActivityState = null;
   };
 
   const installFooterStatusRepaintHook = (footerData: ReadonlyFooterDataProvider) => {
@@ -1367,6 +1408,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     lastUserPrompt = "";
     isStreaming = false;
     liveAssistantUsage = null;
+    avatarThinkingStartedAtMs = null;
+    avatarTalkAnimationState = null;
+    clearCycleEmoteActivity();
+    clearStickyAvatarActivity();
     latestLoadedResourceCounts = null;
     stashedEditorText = null;
     postWelcomeGreetingState = createPostWelcomeGreetingState();
@@ -1452,6 +1497,9 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     if (event.toolName === "write" || event.toolName === "edit") {
       invalidateGitStatus();
     }
+    if (event.isError) {
+      startCycleEmoteActivity("failure");
+    }
     // Check for bash commands that might change git branch
     if (event.toolName === "bash" && event.input?.command) {
       const cmd = String(event.input.command);
@@ -1534,13 +1582,26 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     if (assistantEvent.type === "thinking_start" || assistantEvent.type === "thinking_delta") {
       if (avatarThinkingStartedAtMs === null) avatarThinkingStartedAtMs = Date.now();
       avatarTalkAnimationState = null;
+      stickyAvatarActivityState = "think";
+      clearCycleEmoteActivity();
       requestImmediateStatusRender({ deferDuringTyping: false });
+      return;
+    }
+
+    if (assistantEvent.type === "toolcall_start") {
+      const block = assistantEvent.partial?.content?.[assistantEvent.contentIndex];
+      const toolName = typeof block === "object" && block !== null && "name" in block && typeof block.name === "string"
+        ? block.name
+        : undefined;
+      startCycleEmoteActivity(toolNameToEmoteActivityState(toolName));
       return;
     }
 
     if (assistantEvent.type === "text_delta") {
       const nowMs = Date.now();
       avatarThinkingStartedAtMs = null;
+      clearCycleEmoteActivity();
+      stickyAvatarActivityState = "talk";
       const talkWasActive = avatarTalkAnimationState !== null && avatarTalkAnimationState.endedAtMs === undefined;
       const talkState = avatarTalkAnimationState ?? createTalkEmoteAnimationState({ nowMs, random: Math.random });
       avatarTalkAnimationState = recordTalkEmoteToken(talkState, assistantEvent.delta, { nowMs });
@@ -1581,6 +1642,8 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
   // Also dismiss on tool calls (agent is working) + refresh vibe if rate limit allows
   pi.on("tool_call", async (event, ctx) => {
+    currentCtx = ctx;
+    startCycleEmoteActivity(toolNameToEmoteActivityState(event.toolName));
     dismissWelcome(ctx, "tool_call");
     if (ctx.hasUI) {
       // Extract recent agent context from session for richer vibe generation
@@ -1900,6 +1963,9 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     isStreaming = false;
     liveAssistantUsage = null;
     avatarThinkingStartedAtMs = null;
+    avatarTalkAnimationState = null;
+    clearCycleEmoteActivity();
+    clearStickyAvatarActivity();
     currentCtx = ctx;
     if (ctx.hasUI) {
       onVibeAgentEnd(trackedWorkingMessage.set); // working-vibes internal state + reset message
@@ -2453,6 +2519,9 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     if (state === "idle") return `emote: idle/${idleVariant ?? "default"}`;
     if (state === "talk") return `emote: talk/${avatarRenderOptions?.variant ?? "close"}`;
     if (state === "think" && avatarRenderOptions?.sequenceIndex !== undefined) return `emote: think#${avatarRenderOptions.sequenceIndex}`;
+    if ((state === "read" || state === "write" || state === "tool") && avatarRenderOptions?.sequenceIndex !== undefined) {
+      return `emote: ${state}#${avatarRenderOptions.sequenceIndex}`;
+    }
     return `emote: ${state}`;
   }
 
@@ -2476,6 +2545,37 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         requestStatusRender(step.nextDelayMs);
         return { activity: "answering user message", avatarRenderOptions: { variant: step.variant } };
       }
+    }
+
+    if (avatarCycleActivityState) {
+      const profile = config.emote === "ascii" ? undefined : config.emote;
+      const frameCount = getEmoteFrameCount(avatarCycleActivityState, profile);
+      const cycleState = avatarCycleAnimationState ?? createCycleEmoteAnimationState({ nowMs: Date.now() });
+      const maxSteps = avatarCycleActivityState === "failure" ? frameCount * 2 : undefined;
+      const step = advanceCycleEmoteAnimation(cycleState, frameCount, { nowMs: Date.now(), maxSteps });
+      avatarCycleAnimationState = step.active ? step.state : null;
+      if (!step.active) {
+        if (avatarCycleActivityState === "failure" && avatarCycleResumeActivityState) {
+          avatarCycleActivityState = avatarCycleResumeActivityState;
+          avatarCycleResumeActivityState = null;
+          avatarCycleAnimationState = createCycleEmoteAnimationState({ nowMs: Date.now() });
+          stickyAvatarActivityState = avatarCycleActivityState;
+        } else {
+          avatarCycleActivityState = null;
+        }
+      }
+      requestStatusRender(step.nextDelayMs);
+      return { activity: avatarCycleActivityState ?? stickyAvatarActivityState ?? "failure", avatarRenderOptions: { sequenceIndex: step.sequenceIndex } };
+    }
+
+    if (stickyAvatarActivityState && stickyAvatarActivityState !== "idle") {
+      if (stickyAvatarActivityState === "talk") {
+        return { activity: "answering user message", avatarRenderOptions: { variant: "close" } };
+      }
+      if (stickyAvatarActivityState === "think") {
+        return { activity: "thinking hard about approach", avatarRenderOptions: { sequenceIndex: 0 } };
+      }
+      return { activity: stickyAvatarActivityState, avatarRenderOptions: undefined };
     }
 
     return { activity: baseActivity, avatarRenderOptions: undefined };

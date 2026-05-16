@@ -122,7 +122,7 @@ test("context usage changes repaint from live streaming message usage", () => {
   assert.match(source, /return totalTokens \|\| usage\.input \+ usage\.output \+ usage\.cacheRead \+ usage\.cacheWrite/);
   assert.match(source, /let liveAssistantUsage: SessionAssistantUsage \| null = null/);
   assert.doesNotMatch(source, /const requestContextStatusRender/);
-  assert.match(source, /lastUserPrompt = "";\n\s+isStreaming = false;\n\s+liveAssistantUsage = null;\n\s+latestLoadedResourceCounts = null;\n\s+stashedEditorText = null;/);
+  assert.match(source, /lastUserPrompt = "";\n\s+isStreaming = false;\n\s+liveAssistantUsage = null;[\s\S]*clearCycleEmoteActivity\(\);\n\s+clearStickyAvatarActivity\(\);\n\s+latestLoadedResourceCounts = null;\n\s+stashedEditorText = null;/);
   assert.match(source, /pi\.on\("agent_start", async \(_event, ctx\) => \{\n\s+isStreaming = true;\n\s+liveAssistantUsage = null;\n\s+onVibeAgentStart\(\);\n\s+dismissWelcome\(ctx, "agent_start"\);\n\s+currentCtx = ctx;\n\s+\}\);/);
   assert.match(source, /pi\.on\("message_update", async \(event, ctx\) => \{[\s\S]*liveAssistantUsage = event\.message\.usage;[\s\S]*statusRenderScheduler\.schedule\(CONTEXT_STATUS_RENDER_MS\);[\s\S]*const assistantEvent = event\.assistantMessageEvent;[\s\S]*if \(assistantEvent\.type === "thinking_start" \|\| assistantEvent\.type === "thinking_delta"\)/);
   assert.match(source, /pi\.on\("message_end", async \(event, ctx\) => \{[\s\S]*liveAssistantUsage = null;[\s\S]*requestImmediateStatusRender\(\{ deferDuringTyping: false \}\);[\s\S]*\}\);/);
