@@ -1538,7 +1538,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 	const isCyclingEmoteActivityState = (
 		state: EmoteActivityState | null,
 	): state is EmoteActivityState =>
-		state === "read" || state === "write" || state === "tool";
+		state === "read" ||
+		state === "write" ||
+		state === "tool" ||
+		state === "compact";
 
 	const startCycleEmoteActivity = (state: EmoteActivityState) => {
 		avatarThinkingStartedAtMs = null;
@@ -2062,6 +2065,35 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 	});
 
 	// Also dismiss on tool calls (agent is working) + refresh vibe if rate limit allows
+	pi.on("session_before_compact", async (event, ctx) => {
+		currentCtx = ctx;
+		startCycleEmoteActivity("compact");
+		event.signal.addEventListener(
+			"abort",
+			() => {
+				if (avatarCycleActivityState === "compact") {
+					clearCycleEmoteActivity();
+				}
+				if (stickyAvatarActivityState === "compact") {
+					clearStickyAvatarActivity();
+				}
+				requestImmediateStatusRender({ deferDuringTyping: false });
+			},
+			{ once: true },
+		);
+	});
+
+	pi.on("session_compact", async (_event, ctx) => {
+		currentCtx = ctx;
+		if (avatarCycleActivityState === "compact") {
+			clearCycleEmoteActivity();
+		}
+		if (stickyAvatarActivityState === "compact") {
+			clearStickyAvatarActivity();
+		}
+		requestImmediateStatusRender({ deferDuringTyping: false });
+	});
+
 	pi.on("tool_call", async (event, ctx) => {
 		currentCtx = ctx;
 		startCycleEmoteActivity(toolNameToEmoteActivityState(event.toolName));
@@ -3151,7 +3183,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 		if (state === "think" && avatarRenderOptions?.sequenceIndex !== undefined)
 			return `emote: think#${avatarRenderOptions.sequenceIndex}`;
 		if (
-			(state === "read" || state === "write" || state === "tool") &&
+			(state === "read" ||
+				state === "write" ||
+				state === "tool" ||
+				state === "compact") &&
 			avatarRenderOptions?.sequenceIndex !== undefined
 		) {
 			return `emote: ${state}#${avatarRenderOptions.sequenceIndex}`;

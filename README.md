@@ -118,7 +118,7 @@ Supported avatar states:
 | `write`   | writing, editing                        | Implemented | Implemented  | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms.                                                                               |
 | `tool`    | tool, terminal, bash, command           | Implemented | Implemented  | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms.                                                                               |
 | `failure` | failed, error, exception, crash, broken | Implemented | Implemented  | Error state gets a bounded two-loop cycle before returning idle.                                                                                     |
-| `compact` | compacting, context                     | Implemented | Implemented  | Context/compact state.                                                                                                                               |
+| `compact` | compacting, context                     | Implemented | Implemented  | Session compaction uses the same ping-pong cycle path as read/write/tool.                                                                            |
 
 ### pi-emote avatar parity matrix
 
@@ -127,7 +127,7 @@ Supported avatar states:
 | Vendored ASCII fallback states      | Implemented | All states from `emotes/pi-emote/ascii/fallback.yaml` are represented.                                                                                                                                       |
 | Activity-to-state mapping           | Implemented | Pure classifier maps warden activity text to explicit emote states.                                                                                                                                          |
 | Named variants                      | Implemented | `idle.blink`, `think.hard`, and talk mouth variants are selectable through injected options.                                                                                                                 |
-| Multi-frame cycling                 | Implemented | List-backed states cycle deterministically through injected `sequenceIndex`; read/write/tool runtime cycles ping-pong like pi-emote and stays sticky until another non-idle state or agent end.              |
+| Multi-frame cycling                 | Implemented | List-backed states cycle deterministically through injected `sequenceIndex`; read/write/tool/compact runtime cycles ping-pong like pi-emote; compact is bounded by session compaction events.                |
 | Weighted talk mouth selection       | Implemented | Injected `random` source gives deterministic boundary-tested selection; runtime animation uses a 200ms talk tick and token-gap close, with post-stream hold capped at 500ms.                                 |
 | Renderer capability seam            | Implemented | Callers inject capabilities; unsupported image output falls back to ASCII.                                                                                                                                   |
 | Kitty image-protocol line rendering | Implemented | Isolated in `warden-panel/emote-image-renderer.ts`.                                                                                                                                                          |

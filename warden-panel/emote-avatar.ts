@@ -300,7 +300,7 @@ function buildImageCatalogue(
 			imagePathForProfile(profile, "tool", "tool2.png"),
 		],
 		failure: imageSequenceForProfile(profile, "failure"),
-		compact: imagePathForProfile(profile, "compact", "compact1.png"),
+		compact: imageSequenceForProfile(profile, "compact"),
 	};
 }
 

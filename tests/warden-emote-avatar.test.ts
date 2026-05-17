@@ -301,9 +301,11 @@ test("cycle emote animation can stop after a bounded loop count", () => {
 	assert.equal(fourth.state.stepCount, 4);
 });
 
-test("read and failure emote frame counts come from available frame lists", () => {
+test("read compact and failure emote frame counts come from available frame lists", () => {
 	assert.equal(getEmoteFrameCount("read"), 2);
 	assert.equal(getEmoteFrameCount("read", "default"), 2);
+	assert.equal(getEmoteFrameCount("compact", "default"), 2);
+	assert.equal(getEmoteFrameCount("compact", "blue"), 1);
 	assert.equal(getEmoteFrameCount("failure"), 2);
 });
 
