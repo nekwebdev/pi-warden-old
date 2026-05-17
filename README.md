@@ -28,7 +28,7 @@ This package is derived from [pi-powerline-footer](https://github.com/nicobailon
 
 **Smart defaults** — Nerd Font auto-detection for iTerm, WezTerm, Kitty, Ghostty, and Alacritty with ASCII fallbacks. Colors matched to oh-my-pi's dark theme.
 
-**Git integration** — Async status fetching with 1s cache TTL. Automatically invalidates on file writes/edits. Shows branch, staged (+), unstaged (*), and untracked (?) counts.
+**Git integration** — Async status fetching with 1s cache TTL. Automatically invalidates on file writes/edits. Shows branch, staged (+), unstaged (\*), and untracked (?) counts.
 
 **Context awareness** — Color-coded warnings at 70% (yellow) and 90% (red) context usage. During streaming, the context segment refreshes from live assistant usage instead of waiting for the next turn. Auto-compact indicator when enabled. If `pi-custom-compaction` is installed and enabled, the powerline automatically hides native context segments so the footer does not show stale post-summary usage.
 
@@ -86,14 +86,14 @@ You can also set it in `~/.pi/agent/settings.json` or project-local `.pi/setting
 
 Use `"fixedEditor": true` to enable it again. Add `"mouseScroll": false` if you want native terminal selection instead of fixed-editor mouse handling. Set `"displayMode": "powerline"` if you want the original powerline visual fallback. Set `"emote": "ascii"` to force ASCII emotes; the default `"emote": "default"` prefers PNG image emotes in Kitty-protocol-capable terminals and falls back to ASCII otherwise. Set `"emote": "blue"` to use the copied old default PNG profile. Display-mode, emote-mode, and preset commands write to an existing `warden` config first, preserve an existing `powerline` compatibility config when present, and create `warden` for new config files.
 
-| Preset | Description |
-|--------|-------------|
+| Preset    | Description                                                  |
+| --------- | ------------------------------------------------------------ |
 | `default` | Model, thinking, path (basename), git, context, tokens, cost |
-| `minimal` | Just path (basename), git, context |
-| `compact` | Model, git, cost, context |
-| `full` | Everything including hostname, time, abbreviated path |
-| `nerd` | Maximum detail for Nerd Font users |
-| `ascii` | Safe for any terminal |
+| `minimal` | Just path (basename), git, context                           |
+| `compact` | Model, git, cost, context                                    |
+| `full`    | Everything including hostname, time, abbreviated path        |
+| `nerd`    | Maximum detail for Nerd Font users                           |
+| `ascii`   | Safe for any terminal                                        |
 
 **Environment:** `POWERLINE_NERD_FONTS=1` to force Nerd Fonts, `=0` for ASCII glyphs. `PI_WARDEN_EMOTE_IMAGES=1` forces Kitty image-protocol emotes in default emote mode, and `=0` disables image emotes.
 
@@ -108,33 +108,33 @@ The warden avatar runtime is a small pi-warden-owned adapter over those vendored
 
 Supported avatar states:
 
-| State | Activity mapping | ASCII | Image assets | Notes |
-|-------|------------------|-------|--------------|-------|
-| `hi` | greeting, hello, hey | Implemented | Implemented | Greeting state. |
-| `idle` | missing or ambiguous activity | Implemented | Implemented | Supports `default`, `mid`, and `blink` when image profile metadata declares `mid`; two-image profiles keep old blink timing. |
-| `think` | thinking, reasoning | Implemented | Implemented | Stream-driven from `thinking_start` / `thinking_delta`; image profiles cycle all think variants in `emotes.json` order. |
-| `talk` | answering, replying, conversation | Implemented | Implemented | Stream-driven from `text_delta`; weighted mouth frames tick while text streams, close after token gaps, and hold for at most 500ms after stream end. |
-| `read` | reading | Implemented | Implemented | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms. |
-| `write` | writing, editing | Implemented | Implemented | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms. |
-| `tool` | tool, terminal, bash, command | Implemented | Implemented | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms. |
-| `failure` | failed, error, exception, crash, broken | Implemented | Implemented | Error state gets a bounded two-loop cycle before returning idle. |
-| `compact` | compacting, context | Implemented | Implemented | Context/compact state. |
+| State     | Activity mapping                        | ASCII       | Image assets | Notes                                                                                                                                                |
+| --------- | --------------------------------------- | ----------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hi`      | greeting, hello, hey                    | Implemented | Implemented  | Greeting state.                                                                                                                                      |
+| `idle`    | missing or ambiguous activity           | Implemented | Implemented  | Supports `default`, `mid`, and `blink` when image profile metadata declares `mid`; two-image profiles keep old blink timing.                         |
+| `think`   | thinking, reasoning                     | Implemented | Implemented  | Stream-driven from `thinking_start` / `thinking_delta`; image profiles cycle all think variants in `emotes.json` order.                              |
+| `talk`    | answering, replying, conversation       | Implemented | Implemented  | Stream-driven from `text_delta`; weighted mouth frames tick while text streams, close after token gaps, and hold for at most 500ms after stream end. |
+| `read`    | reading                                 | Implemented | Implemented  | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms.                                                                               |
+| `write`   | writing, editing                        | Implemented | Implemented  | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms.                                                                               |
+| `tool`    | tool, terminal, bash, command           | Implemented | Implemented  | Stream/tool-driven pi-emote-style ping-pong frame cycling every 500ms.                                                                               |
+| `failure` | failed, error, exception, crash, broken | Implemented | Implemented  | Error state gets a bounded two-loop cycle before returning idle.                                                                                     |
+| `compact` | compacting, context                     | Implemented | Implemented  | Context/compact state.                                                                                                                               |
 
 ### pi-emote avatar parity matrix
 
-| Capability | Status | Notes |
-|------------|--------|-------|
-| Vendored ASCII fallback states | Implemented | All states from `emotes/pi-emote/ascii/fallback.yaml` are represented. |
-| Activity-to-state mapping | Implemented | Pure classifier maps warden activity text to explicit emote states. |
-| Named variants | Implemented | `idle.blink`, `think.hard`, and talk mouth variants are selectable through injected options. |
-| Multi-frame cycling | Implemented | List-backed states cycle deterministically through injected `sequenceIndex`; read/write/tool runtime cycles ping-pong like pi-emote and stays sticky until another non-idle state or agent end. |
-| Weighted talk mouth selection | Implemented | Injected `random` source gives deterministic boundary-tested selection; runtime animation uses a 200ms talk tick and token-gap close, with post-stream hold capped at 500ms. |
-| Renderer capability seam | Implemented | Callers inject capabilities; unsupported image output falls back to ASCII. |
-| Kitty image-protocol line rendering | Implemented | Isolated in `warden-panel/emote-image-renderer.ts`. |
-| Default runtime behavior | Implemented | `emote: "default"` prefers Kitty image-protocol output when terminal support is detected and falls back to ASCII; `emote: "blue"` selects the copied old default PNG profile; `emote: "ascii"` forces ASCII. |
-| Terminal capability auto-detection | Implemented | Detects Kitty, WezTerm, and Ghostty terminal identities; `PI_WARDEN_EMOTE_IMAGES=1` forces image mode and `=0` disables it. |
-| Animated timing loops | Deferred | Frame selection is deterministic and caller-driven; no long-lived avatar animation loop yet. |
-| Byte-for-byte pi-emote internals | Deferred | pi-warden intentionally keeps a thin adapter rather than importing unstable pi-emote internals. |
+| Capability                          | Status      | Notes                                                                                                                                                                                                        |
+| ----------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Vendored ASCII fallback states      | Implemented | All states from `emotes/pi-emote/ascii/fallback.yaml` are represented.                                                                                                                                       |
+| Activity-to-state mapping           | Implemented | Pure classifier maps warden activity text to explicit emote states.                                                                                                                                          |
+| Named variants                      | Implemented | `idle.blink`, `think.hard`, and talk mouth variants are selectable through injected options.                                                                                                                 |
+| Multi-frame cycling                 | Implemented | List-backed states cycle deterministically through injected `sequenceIndex`; read/write/tool runtime cycles ping-pong like pi-emote and stays sticky until another non-idle state or agent end.              |
+| Weighted talk mouth selection       | Implemented | Injected `random` source gives deterministic boundary-tested selection; runtime animation uses a 200ms talk tick and token-gap close, with post-stream hold capped at 500ms.                                 |
+| Renderer capability seam            | Implemented | Callers inject capabilities; unsupported image output falls back to ASCII.                                                                                                                                   |
+| Kitty image-protocol line rendering | Implemented | Isolated in `warden-panel/emote-image-renderer.ts`.                                                                                                                                                          |
+| Default runtime behavior            | Implemented | `emote: "default"` prefers Kitty image-protocol output when terminal support is detected and falls back to ASCII; `emote: "blue"` selects the copied old default PNG profile; `emote: "ascii"` forces ASCII. |
+| Terminal capability auto-detection  | Implemented | Detects Kitty, WezTerm, and Ghostty terminal identities; `PI_WARDEN_EMOTE_IMAGES=1` forces image mode and `=0` disables it.                                                                                  |
+| Animated timing loops               | Deferred    | Frame selection is deterministic and caller-driven; no long-lived avatar animation loop yet.                                                                                                                 |
+| Byte-for-byte pi-emote internals    | Deferred    | pi-warden intentionally keeps a thin adapter rather than importing unstable pi-emote internals.                                                                                                              |
 
 ### Custom items from extension statuses
 
@@ -218,12 +218,12 @@ In `~/.pi/agent/settings.json`:
 
 Use `Alt+S` / `Option+S` as a quick stash toggle while drafting. It keeps one active stash and clears the editor when stashing.
 
-| Editor | Stash | `Alt+S` result |
-|--------|-------|----------------|
-| Has text | Empty | Stash current text, clear editor |
-| Empty | Has stash | Restore stash into editor |
+| Editor   | Stash     | `Alt+S` result                               |
+| -------- | --------- | -------------------------------------------- |
+| Has text | Empty     | Stash current text, clear editor             |
+| Empty    | Has stash | Restore stash into editor                    |
 | Has text | Has stash | Update stash with current text, clear editor |
-| Empty | Empty | Show "Nothing to stash" |
+| Empty    | Empty     | Show "Nothing to stash"                      |
 
 Auto-restore after an agent run only happens when the editor is still empty. If you typed meanwhile, the stash is preserved.
 
@@ -256,7 +256,7 @@ Selecting an entry inserts it into the editor. If the editor already has text, y
 - `ctrl+alt+,` — jump the fixed-editor chat viewport to the previous LLM message
 - `ctrl+alt+.` — jump the fixed-editor chat viewport to the next LLM message
 - `ctrl+shift+g` — jump the fixed-editor chat viewport to the bottom
-Copy/cut actions do not modify stash state or stash history. Dragging files, folders, images, or screenshots from Finder into the custom editor inserts their path strings. Chat jumps require fixed-editor mode because they use its app-owned scroll viewport. Submitting editor text also returns that viewport to the bottom so new output stays in view.
+  Copy/cut actions do not modify stash state or stash history. Dragging files, folders, images, or screenshots from Finder into the custom editor inserts their path strings. Chat jumps require fixed-editor mode because they use its app-owned scroll viewport. Submitting editor text also returns that viewport to the bottom so new output stays in view.
 
 ### Shortcut configuration
 
@@ -308,24 +308,25 @@ In `~/.pi/agent/settings.json`:
 
 ```json
 {
-  "workingVibe": "star trek",                              // Theme phrase
-  "workingVibeMode": "generate",                           // "generate" (on-demand) or "file" (pre-generated)
-  "workingVibeModel": "openai-codex/gpt-5.4-mini",         // Optional: model to use (default)
-  "workingVibeFallback": "Working",                        // Optional: fallback message
-  "workingVibeRefreshInterval": 30,                        // Optional: seconds between refreshes (default 30)
-  "workingVibePrompt": "Generate a {theme} loading message for: {task}",  // Optional: custom prompt template
-  "workingVibeMaxLength": 65                         // Optional: max message length (default 65)
+  "workingVibe": "star trek", // Theme phrase
+  "workingVibeMode": "generate", // "generate" (on-demand) or "file" (pre-generated)
+  "workingVibeModel": "openai-codex/gpt-5.4-mini", // Optional: model to use (default)
+  "workingVibeFallback": "Working", // Optional: fallback message
+  "workingVibeRefreshInterval": 30, // Optional: seconds between refreshes (default 30)
+  "workingVibePrompt": "Generate a {theme} loading message for: {task}", // Optional: custom prompt template
+  "workingVibeMaxLength": 65 // Optional: max message length (default 65)
 }
 ```
 
 ### Modes
 
-| Mode | Description | Pros | Cons |
-|------|-------------|------|------|
-| `generate` | On-demand AI generation (default) | Contextual, hints at actual task | Model-dependent cost and latency |
-| `file` | Pull from pre-generated file | Instant, zero cost, works offline | Not contextual |
+| Mode       | Description                       | Pros                              | Cons                             |
+| ---------- | --------------------------------- | --------------------------------- | -------------------------------- |
+| `generate` | On-demand AI generation (default) | Contextual, hints at actual task  | Model-dependent cost and latency |
+| `file`     | Pull from pre-generated file      | Instant, zero cost, works offline | Not contextual                   |
 
 **File mode setup:**
+
 ```bash
 /vibe generate mafia 200    # Generate 200 vibes, save to ~/.pi/agent/vibes/mafia.txt
 /vibe mode file             # Switch to file mode
@@ -333,17 +334,20 @@ In `~/.pi/agent/settings.json`:
 ```
 
 **How file mode works:**
+
 1. Vibes are loaded from `~/.pi/agent/vibes/{theme}.txt` into memory
 2. Uses seeded shuffle (Mulberry32 PRNG) — cycles through all vibes before repeating
 3. New seed each session — different order every time you restart pi
 4. Zero latency, zero cost, works offline
 
 **Prompt template variables (generate mode only):**
+
 - `{theme}` — the current vibe theme (e.g., "star trek", "mafia")
 - `{task}` — context hint (user prompt initially, then agent's response text or tool info on refresh)
 - `{exclude}` — recent vibes to avoid (auto-populated, e.g., "Don't use: vibe1, vibe2...")
 
 **How it works:**
+
 1. When you send a message, shows "Channeling {theme}..." placeholder
 2. AI generates a themed message in the background (3s timeout)
 3. Message updates to the themed version (e.g., "Engaging warp drive...")
@@ -354,24 +358,24 @@ In `~/.pi/agent/settings.json`:
 
 The thinking segment shows live updates when you change thinking level:
 
-| Level | Display | Color |
-|-------|---------|-------|
-| off | `think:off` | gray |
-| minimal | `think:min` | purple-gray |
-| low | `think:low` | blue |
-| medium | `think:med` | teal |
-| high | `think:high` | rainbow |
-| xhigh | `think:xhigh` | rainbow |
+| Level   | Display       | Color       |
+| ------- | ------------- | ----------- |
+| off     | `think:off`   | gray        |
+| minimal | `think:min`   | purple-gray |
+| low     | `think:low`   | blue        |
+| medium  | `think:med`   | teal        |
+| high    | `think:high`  | rainbow     |
+| xhigh   | `think:xhigh` | rainbow     |
 
 ## Path Display
 
 The path segment supports three modes:
 
-| Mode | Example | Description |
-|------|---------|-------------|
-| `basename` | `powerline-footer` | Just the directory name (default) |
-| `abbreviated` | `…/extensions/powerline-footer` | Full path with home abbreviated and length limit |
-| `full` | `~/.pi/agent/extensions/powerline-footer` | Complete path with home abbreviated |
+| Mode          | Example                                   | Description                                      |
+| ------------- | ----------------------------------------- | ------------------------------------------------ |
+| `basename`    | `powerline-footer`                        | Just the directory name (default)                |
+| `abbreviated` | `…/extensions/powerline-footer`           | Full path with home abbreviated and length limit |
+| `full`        | `~/.pi/agent/extensions/powerline-footer` | Complete path with home abbreviated              |
 
 Configure via preset options: `path: { mode: "full" }`
 
@@ -389,22 +393,22 @@ Colors are configurable via pi's theme system. Each preset defines its own color
 
 ### Default Colors
 
-| Semantic | Theme Color | Description |
-|----------|-------------|-------------|
-| `model` | `#d787af` | Model name |
-| `shellMode` | `accent` | Bash mode segment |
-| `path` | `#00afaf` | Directory path |
-| `gitClean` | `success` | Git branch (clean) |
-| `gitDirty` | `warning` | Git branch (dirty) |
-| `thinking` | `thinkingOff` | Thinking level (`off`) |
+| Semantic          | Theme Color       | Description                |
+| ----------------- | ----------------- | -------------------------- |
+| `model`           | `#d787af`         | Model name                 |
+| `shellMode`       | `accent`          | Bash mode segment          |
+| `path`            | `#00afaf`         | Directory path             |
+| `gitClean`        | `success`         | Git branch (clean)         |
+| `gitDirty`        | `warning`         | Git branch (dirty)         |
+| `thinking`        | `thinkingOff`     | Thinking level (`off`)     |
 | `thinkingMinimal` | `thinkingMinimal` | Thinking level (`minimal`) |
-| `thinkingLow` | `thinkingLow` | Thinking level (`low`) |
-| `thinkingMedium` | `thinkingMedium` | Thinking level (`medium`) |
-| `context` | `dim` | Context usage |
-| `contextWarn` | `warning` | Context usage >70% |
-| `contextError` | `error` | Context usage >90% |
-| `cost` | `text` | Cost display |
-| `tokens` | `muted` | Token counts |
+| `thinkingLow`     | `thinkingLow`     | Thinking level (`low`)     |
+| `thinkingMedium`  | `thinkingMedium`  | Thinking level (`medium`)  |
+| `context`         | `dim`             | Context usage              |
+| `contextWarn`     | `warning`         | Context usage >70%         |
+| `contextError`    | `error`           | Context usage >90%         |
+| `cost`            | `text`            | Cost display               |
+| `tokens`          | `muted`           | Token counts               |
 
 ### Custom Theme Override
 
@@ -431,6 +435,7 @@ Create `~/.pi/agent/extensions/powerline-footer/theme.json`:
 ```
 
 Colors can be:
+
 - **Theme color names**: `accent`, `muted`, `dim`, `text`, `success`, `warning`, `error`, `border`, `borderAccent`, `borderMuted`
 - **Hex colors**: `#ff5500`, `#d787af`
 
