@@ -3518,6 +3518,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 			tui,
 			terminal: tui.terminal,
 			mouseScroll: config.mouseScroll,
+			scrollbar: true,
 			keyboardScrollShortcuts: {
 				up: resolvedShortcuts.scrollChatUp,
 				down: resolvedShortcuts.scrollChatDown,
