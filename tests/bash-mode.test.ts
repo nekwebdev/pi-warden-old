@@ -4,6 +4,7 @@ import {
 	existsSync,
 	mkdtempSync,
 	mkdirSync,
+	chmodSync,
 	readFileSync,
 	rmSync,
 	symlinkSync,
@@ -26,7 +27,10 @@ import {
 	OneOffBashAutocompleteProvider,
 } from "../bash-mode/completion.ts";
 import { getIcons } from "../icons.ts";
-import { ManagedShellSession } from "../bash-mode/shell-session.ts";
+import {
+	ManagedShellSession,
+	resolvePipeFriendlyShellPath,
+} from "../bash-mode/shell-session.ts";
 
 const MANAGED_SHELL_TEST_PATH =
 	[
@@ -46,6 +50,22 @@ function getMethod(target: object, name: string): Function {
 	}
 	return method;
 }
+
+test("managed shell session resolves fish to a pipe-friendly shell", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "powerline-shell-resolve-"));
+	const bashPath = join(cwd, "bash");
+	writeFileSync(bashPath, "#!/bin/sh\n", "utf8");
+	assert.equal(
+		resolvePipeFriendlyShellPath("/nix/store/example-fish/bin/fish", [
+			bashPath,
+		]),
+		bashPath,
+	);
+	assert.equal(
+		resolvePipeFriendlyShellPath("/bin/zsh", [bashPath]),
+		"/bin/zsh",
+	);
+});
 
 function ensureEditorModuleLinks(): { cleanup: () => void } {
 	const nodeModulesDir = join(process.cwd(), "node_modules", "@earendil-works");
@@ -526,6 +546,36 @@ test("managed shell session preserves cwd changes across commands", async () => 
 		const snapshot = store.getSnapshot();
 		const lastCommand = snapshot.commands[snapshot.commands.length - 1];
 		assert.ok(lastCommand?.output.includes(childDir));
+	} finally {
+		session.dispose();
+	}
+});
+
+test("managed shell session times out when startup never becomes ready", async () => {
+	const cwd = mkdtempSync(join(tmpdir(), "powerline-shell-timeout-"));
+	const shellPath = join(cwd, "slow-shell.sh");
+	writeFileSync(shellPath, "#!/bin/sh\nsleep 10\n", "utf8");
+	chmodSync(shellPath, 0o755);
+	const store = new BashTranscriptStore({
+		transcriptMaxLines: 100,
+		transcriptMaxBytes: 64 * 1024,
+	});
+	const session = new ManagedShellSession(
+		shellPath,
+		cwd,
+		store,
+		() => {},
+		() => {},
+		50,
+	);
+
+	try {
+		await assert.rejects(
+			() => session.ensureReady(),
+			/Shell did not become ready within 50ms/,
+		);
+		assert.equal(session.state.ready, false);
+		assert.equal(session.state.running, false);
 	} finally {
 		session.dispose();
 	}
