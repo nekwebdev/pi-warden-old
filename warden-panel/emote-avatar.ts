@@ -287,18 +287,9 @@ function buildImageCatalogue(
 		idle: stateMetadataToEntry(profile, "idle", metadata.idle),
 		think: stateMetadataToEntry(profile, "think", metadata.think),
 		talk: stateMetadataToEntry(profile, "talk", metadata.talk),
-		read: [
-			imagePathForProfile(profile, "read", "read1.png"),
-			imagePathForProfile(profile, "read", "read2.png"),
-		],
-		write: [
-			imagePathForProfile(profile, "write", "write1.png"),
-			imagePathForProfile(profile, "write", "write2.png"),
-		],
-		tool: [
-			imagePathForProfile(profile, "tool", "tool1.png"),
-			imagePathForProfile(profile, "tool", "tool2.png"),
-		],
+		read: imageSequenceForProfile(profile, "read"),
+		write: imageSequenceForProfile(profile, "write"),
+		tool: imageSequenceForProfile(profile, "tool"),
 		failure: imageSequenceForProfile(profile, "failure"),
 		compact: imageSequenceForProfile(profile, "compact"),
 	};
