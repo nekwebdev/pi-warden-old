@@ -2767,12 +2767,15 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           : [];
         const aboveWidgetLines = fixedWidgetContainerAbove ? compositor.renderHidden(fixedWidgetContainerAbove, width) : [];
         const belowWidgetLines = fixedWidgetContainerBelow ? compositor.renderHidden(fixedWidgetContainerBelow, width) : [];
-        const workingMessageSpacer = config.displayMode === "warden" && statusContainerLines.length > 0 ? [""] : [];
+        const topLines = renderPowerlineTopLines(width, theme);
+        const wardenTopSeparator = config.displayMode === "warden"
+          ? [`${getFgAnsiCode("sep")}${"─".repeat(Math.max(1, width))}${ansi.reset}`]
+          : [];
         return renderFixedEditorCluster({
           width,
           terminalRows,
-          statusLines: [...aboveWidgetLines, ...renderPowerlineStatusLines(width), ...statusContainerLines, ...workingMessageSpacer],
-          topLines: renderPowerlineTopLines(width, theme),
+          statusLines: [...aboveWidgetLines, ...renderPowerlineStatusLines(width), ...statusContainerLines, ...wardenTopSeparator],
+          topLines,
           editorLines: fixedEditorContainer ? compositor.renderHidden(fixedEditorContainer, width) : [],
           secondaryLines: [...renderPowerlineSecondaryLines(width, theme), ...belowWidgetLines],
           transcriptLines: renderBashTranscriptLines(width, theme),

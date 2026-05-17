@@ -155,8 +155,10 @@ test("fixed editor captures Pi status messages with the editor cluster", () => {
   assert.match(source, /compositor\.renderHidden\(fixedStatusContainer, width\)\.filter\(\(line\) => visibleWidth\(line\) > 0\)/);
   assert.match(source, /function emoteDebugLabelForRender/);
   assert.doesNotMatch(source, /const statusActivity = config\.displayMode === "warden" \? lastVisibleLine\(statusContainerLines\) : undefined/);
-  assert.match(source, /const workingMessageSpacer = config\.displayMode === "warden" && statusContainerLines\.length > 0 \? \[""\] : \[\]/);
-  assert.match(source, /statusLines: \[\.\.\.aboveWidgetLines, \.\.\.renderPowerlineStatusLines\(width\), \.\.\.statusContainerLines, \.\.\.workingMessageSpacer\]/);
+  assert.match(source, /const topLines = renderPowerlineTopLines\(width, theme\)/);
+  assert.match(source, /const wardenTopSeparator = config\.displayMode === "warden"/);
+  assert.match(source, /"─"\.repeat\(Math\.max\(1, width\)\)/);
+  assert.match(source, /statusLines: \[\.\.\.aboveWidgetLines, \.\.\.renderPowerlineStatusLines\(width\), \.\.\.statusContainerLines, \.\.\.wardenTopSeparator\]/);
   assert.match(source, /if \(fixedStatusContainer\?\.render\) compositor\.hideRenderable\(fixedStatusContainer\)/);
   assert.match(source, /fixedStatusContainer = null/);
 });
