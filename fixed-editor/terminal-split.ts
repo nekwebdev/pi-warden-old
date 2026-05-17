@@ -941,7 +941,11 @@ export class TerminalSplitCompositor {
 	private setScrollbarHover(nextHover: boolean, width: number): void {
 		if (nextHover) this.clearScrollbarHideTimer();
 		const nextVisible = nextHover || this.scrollbarVisible;
-		if (nextHover === this.scrollbarHover && nextVisible === this.scrollbarVisible) return;
+		if (
+			nextHover === this.scrollbarHover &&
+			nextVisible === this.scrollbarVisible
+		)
+			return;
 
 		this.scrollbarHover = nextHover;
 		this.scrollbarVisible = nextVisible;
@@ -956,7 +960,8 @@ export class TerminalSplitCompositor {
 	}
 
 	private scheduleScrollbarHide(width: number): void {
-		if (!this.scrollbarVisible || this.scrollbarHover || this.scrollbarDragging) return;
+		if (!this.scrollbarVisible || this.scrollbarHover || this.scrollbarDragging)
+			return;
 		this.clearScrollbarHideTimer();
 		this.scrollbarHideTimer = setTimeout(() => {
 			this.scrollbarHideTimer = null;
@@ -977,7 +982,11 @@ export class TerminalSplitCompositor {
 
 	private setScrollbarVisible(nextVisible: boolean, width: number): void {
 		if (nextVisible) this.clearScrollbarHideTimer();
-		if (nextVisible === this.scrollbarVisible && (nextVisible || !this.scrollbarHover)) return;
+		if (
+			nextVisible === this.scrollbarVisible &&
+			(nextVisible || !this.scrollbarHover)
+		)
+			return;
 
 		this.scrollbarVisible = nextVisible;
 		if (!nextVisible) this.scrollbarHover = false;

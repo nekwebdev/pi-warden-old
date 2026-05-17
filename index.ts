@@ -4079,6 +4079,22 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 		});
 	}
 
+	function isPassiveMouseMoveInput(data: string): boolean {
+		const pattern = /\x1b\[<(\d+);\d+;\d+M/g;
+		let offset = 0;
+		let matched = false;
+
+		for (const match of data.matchAll(pattern)) {
+			if (match.index !== offset) return false;
+			offset = match.index + match[0].length;
+			const code = Number(match[1]);
+			if ((code & ~(4 | 8 | 16 | 32)) !== 3 || (code & 32) === 0) return false;
+			matched = true;
+		}
+
+		return matched && offset === data.length;
+	}
+
 	function setupWelcomeOverlay(ctx: any) {
 		const modelName = ctx.model?.name || ctx.model?.id || "No model";
 		const providerName = ctx.model?.provider || "Unknown";
@@ -4166,7 +4182,10 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 							focused: false,
 							invalidate: () => welcome.invalidate(),
 							render: (width: number) => welcome.render(width),
-							handleInput: () => dismiss(),
+							handleInput: (data: string) => {
+								if (isPassiveMouseMoveInput(data)) return;
+								dismiss();
+							},
 							dispose: () => {
 								dismissed = true;
 								if (interval) clearInterval(interval);
