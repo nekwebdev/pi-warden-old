@@ -152,7 +152,7 @@ test("terminal split escape helpers generate DEC scroll region controls", () => 
   assert.equal(moveCursor(20, 3), "\x1b[20;3H");
 });
 
-test("fixed cluster paint clears bottom rows and positions hardware cursor", () => {
+test("fixed cluster paint clears after short rows and positions hardware cursor", () => {
   const paint = buildFixedClusterPaint(
     { lines: ["top", "edit"], cursor: { row: 1, col: 2 } },
     10,
@@ -161,8 +161,8 @@ test("fixed cluster paint clears bottom rows and positions hardware cursor", () 
   );
 
   assert.match(paint, /^\x1b\[r/);
-  assert.ok(paint.includes("\x1b[9;1H\x1b[2Ktop"));
-  assert.ok(paint.includes("\x1b[10;1H\x1b[2Kedit"));
+  assert.ok(paint.includes("\x1b[9;1Htop\x1b[K"));
+  assert.ok(paint.includes("\x1b[10;1Hedit\x1b[K"));
   assert.ok(paint.endsWith("\x1b[10;3H\x1b[?25h"));
 });
 
@@ -674,7 +674,7 @@ test("terminal split pauses mouse reporting on right click for the terminal cont
   assert.deepEqual(inputListener?.("\x1b[<0;5;5M"), { consume: true });
   assert.deepEqual(inputListener?.("\x1b[<0;5;5m"), { consume: true });
   assert.deepEqual(copied, []);
-  assert.deepEqual(renderRequests, [undefined, undefined, undefined, undefined]);
+  assert.deepEqual(renderRequests, []);
 
   compositor.dispose();
 });
@@ -729,7 +729,7 @@ test("terminal split selects visible chat text and copies it on drag release", (
 
   assert.deepEqual(copied, ["ravo two\ncharlie three\ndelta"]);
   assert.ok(!terminal.writes.at(-1)?.includes("\x1b[?1006l\x1b[?1002l\x1b[?1000l"));
-  assert.deepEqual(renderRequests, [undefined, undefined, undefined]);
+  assert.deepEqual(renderRequests, [undefined, undefined]);
 
   compositor.dispose();
 });
@@ -885,6 +885,42 @@ test("terminal split selection highlighting does not duplicate wide glyphs", () 
 
     compositor.dispose();
   }
+});
+
+test("terminal split ignores plain left clicks without repainting", () => {
+  const terminal = new FakeTerminal();
+  let inputListener: ((data: string) => { consume?: boolean; data?: string } | undefined) | null = null;
+  const renderRequests: Array<boolean | undefined> = [];
+  const tui = {
+    terminal,
+    addInputListener(listener: (data: string) => { consume?: boolean; data?: string } | undefined) {
+      inputListener = listener;
+      return () => {
+        inputListener = null;
+      };
+    },
+    requestRender(force?: boolean) {
+      renderRequests.push(force);
+    },
+    render() {
+      return Array.from({ length: 15 }, (_, index) => `line-${index}`);
+    },
+  };
+
+  const compositor = new TerminalSplitCompositor({
+    tui,
+    terminal,
+    renderCluster: () => ({ lines: ["cluster-a", "cluster-b"], cursor: null }),
+  });
+
+  compositor.install();
+  tui.render(40);
+
+  assert.deepEqual(inputListener?.("\x1b[<0;1;3M"), { consume: true });
+  assert.deepEqual(inputListener?.("\x1b[<0;1;3m"), { consume: true });
+  assert.deepEqual(renderRequests, []);
+
+  compositor.dispose();
 });
 
 test("terminal split copies chat and fixed cluster selections", () => {

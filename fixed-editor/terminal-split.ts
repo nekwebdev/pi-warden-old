@@ -101,8 +101,8 @@ export function moveCursor(row: number, col: number): string {
   return `\x1b[${row};${col}H`;
 }
 
-function clearLine(): string {
-  return "\x1b[2K";
+function clearLineRight(): string {
+  return "\x1b[K";
 }
 
 function hideCursor(): string {
@@ -280,6 +280,11 @@ function sanitizeOverlayBaseLine(line: string, width: number): string {
   return sanitizeLine(stripOscSequences(line), width);
 }
 
+function paintLine(line: string, width: number): string {
+  const sanitized = sanitizeLine(line, width);
+  return visibleWidth(sanitized) < width ? `${sanitized}${clearLineRight()}` : sanitized;
+}
+
 function normalizeOverlayCompositionLine(line: string): string {
   return line.includes("\t") ? line.replace(/\t/g, "   ") : line;
 }
@@ -297,8 +302,7 @@ export function buildFixedClusterPaint(
 
   for (let i = 0; i < cluster.lines.length; i++) {
     buffer += moveCursor(startRow + i, 1);
-    buffer += clearLine();
-    buffer += sanitizeLine(cluster.lines[i] ?? "", width);
+    buffer += paintLine(cluster.lines[i] ?? "", width);
   }
 
   if (cluster.cursor && showHardwareCursor) {
@@ -683,6 +687,7 @@ export class TerminalSplitCompositor {
   }
 
   private finishSelection(packet: SgrMousePacket, location: SelectionLocation | null): void {
+    const hadSelectionExtent = this.hasSelectionExtent();
     if (!this.preserveSelectionFocusOnRelease) {
       this.selectionFocus = location?.area === this.selectionArea
         ? location.point
@@ -695,10 +700,11 @@ export class TerminalSplitCompositor {
     if (selectedText) {
       this.lastLeftPress = null;
       this.onCopySelection?.(selectedText);
+      this.requestRender();
     } else {
       this.clearSelection();
+      if (hadSelectionExtent) this.requestRender();
     }
-    this.requestRender();
   }
 
   private startSelection(location: SelectionLocation): void {
@@ -726,7 +732,6 @@ export class TerminalSplitCompositor {
     this.selectionDragging = true;
     this.preserveSelectionFocusOnRelease = false;
     this.lastLeftPress = { area: location.area, line, at: now };
-    this.requestRender();
   }
 
   private selectionLocationForPacket(packet: SgrMousePacket): SelectionLocation | null {
@@ -828,6 +833,14 @@ export class TerminalSplitCompositor {
     return selected.join("\n").replace(/[ \t]+$/gm, "").trimEnd();
   }
 
+  private hasSelectionExtent(): boolean {
+    return Boolean(
+      this.selectionAnchor &&
+      this.selectionFocus &&
+      compareSelectionPoints(this.selectionAnchor, this.selectionFocus) !== 0,
+    );
+  }
+
   private getSelectionRangeForLine(lineIndex: number, area: SelectionArea): { startCol: number; endCol: number } | null {
     if (this.selectionArea !== area || !this.selectionAnchor || !this.selectionFocus) return null;
 
@@ -880,8 +893,7 @@ export class TerminalSplitCompositor {
 
     for (let row = 0; row < scrollableRows; row++) {
       if (row > 0) buffer += "\r\n";
-      buffer += clearLine();
-      buffer += sanitizeLine(this.renderSelectionHighlight(this.visibleRootLines[row] ?? "", start + row, "root"), width);
+      buffer += paintLine(this.renderSelectionHighlight(this.visibleRootLines[row] ?? "", start + row, "root"), width);
     }
 
     buffer += buildFixedClusterPaint(this.decorateCluster(cluster), rawRows, width, this.getShowHardwareCursor());
